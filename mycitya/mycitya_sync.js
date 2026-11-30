@@ -662,14 +662,22 @@
       });
       await fermerLot(texte);
       const inv = inventaireCourant();
-      telechargerBlob(new Blob([JSON.stringify(inv, null, 1)], { type: 'application/json' }),
-        'mycitya_inventaire_' + stamp + '.json');
+      const nomInventaire = 'mycitya_inventaire_' + stamp + '.json';
+      const telechargerInventaire = () => telechargerBlob(
+        new Blob([JSON.stringify(inv, null, 1)], { type: 'application/json' }), nomInventaire);
+      // Firefox peut ignorer un téléchargement lancé juste après un autre : on attend un peu, et
+      // un bouton permet de le relancer (un clic est toujours accepté)
+      await dormir(2000);
+      telechargerInventaire();
       console.log(PREFIXE + ' Nouveautés :\n' + texte);
       panneau.viderBoutons();
+      panneau.bouton('Télécharger à nouveau l\'inventaire (.json)', telechargerInventaire);
       panneau.bouton('Fermer', () => panneau.fermer());
       panneau.etat('Terminé : ' + zips.length + ' zip(s), ' + (aTelecharger.length - echecs.length - nonFaits.length) +
-        ' fichier(s), ' + echecs.length + ' échec(s). Garde le fichier mycitya_inventaire_' + stamp +
-        '.json pour le prochain passage. Détail dans nouveautes.txt (dernier zip) et dans la console.');
+        ' fichier(s), ' + echecs.length + ' échec(s), ' + enLigne.echecs.length + ' dossier(s) illisible(s). ' +
+        'Garde ' + nomInventaire + ' pour le prochain passage (si tu ne l\'as pas reçu, clique ci-dessous, ' +
+        'ou garde le dernier zip : il contient le même inventaire). Détail dans nouveautes.txt ' +
+        '(dernier zip) et dans la console.');
       if (echecs.length) {
         console.warn(PREFIXE + ' Échecs (retentés au prochain passage) :\n' +
           echecs.map(x => '  ' + entrees.get(x.cle).chemin + '/' + entrees.get(x.cle).nom + ' : ' + x.erreur).join('\n'));

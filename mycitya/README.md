@@ -27,7 +27,9 @@ identifiant, ni mot de passe, ni cookie.
    - `mycitya_<date>_01.zip`, `_02.zip`… : les documents, rangés par dossier, en zips d'au plus
      150 Mo (un seul gros zip dépasse ce que Firefox sait construire en mémoire) ;
    - `mycitya_inventaire_<date>.json` : **à garder** pour le prochain passage (par exemple dans
-     le Drive du conseil syndical).
+     le Drive du conseil syndical). S'il n'arrive pas, le bouton « Télécharger à nouveau
+     l'inventaire » du panneau le relance ; à défaut, le dernier zip contient le même
+     `inventaire.json` et peut être choisi à sa place au passage suivant.
 
    Le dernier zip contient `nouveautes.txt` : documents nouveaux, modifiés, déplacés, disparus du
    site, échecs de téléchargement et dossiers à vérifier. Si Firefox demande l'autorisation de télécharger
