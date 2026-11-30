@@ -26,6 +26,8 @@
   const JSZIP_URL = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
   const DROITS_PAR_DEFAUT = 'Conseil syndical';
   const TAILLE_PAGE = 50;
+  const GRANDE_PAGE = 1000;
+  const PETITE_PAGE = 10;
   const PAGES_MAX = 200;
   const REMONTEE_MAX = 15;
   const TENTATIVES = 4; // 1 essai + 3 nouvelles tentatives
@@ -46,9 +48,9 @@
   /** Clé d'un document : son emplacement de stockage, sinon son guid. */
   const cleDoc = d => d.emplacement || (d.guid ? 'guid:' + d.guid : '');
 
-  const urlListe = (id, page, droits) =>
+  const urlListe = (id, page, droits, taille = TAILLE_PAGE) =>
     API_LISTE + '?' + new URLSearchParams({
-      cabinet: 'true', droits, id, page: String(page), resultNumber: String(TAILLE_PAGE),
+      cabinet: 'true', droits, id, page: String(page), resultNumber: String(taille),
       sortName: 'DESCENDING_DATE', toJson: 'true',
     });
 
@@ -59,15 +61,18 @@
   const messageErreur = e => (e && e.message) || String(e);
 
   /** Lecteur d'une page de dossier : (id, page) => payload, avec nouvelles tentatives. */
-  function lecteurListe(fetchFn, droits, { tentatives = 3, attendre = dormir } = {}) {
-    return async (id, page) => {
+  function lecteurListe(fetchFn, droits, { tentatives = TENTATIVES, attendre = dormir } = {}) {
+    return async (id, page, taille = TAILLE_PAGE) => {
       let derniere;
       for (let essai = 1; essai <= tentatives; essai++) {
         try {
-          const r = await fetchFn(urlListe(id, page, droits), { credentials: 'include', cache: 'no-store' });
+          const r = await fetchFn(urlListe(id, page, droits, taille), { credentials: 'include', cache: 'no-store' });
           if (!r.ok) throw new Error('HTTP ' + r.status);
           const j = await r.json();
-          if (!j || !j.payload) throw new Error('réponse sans payload (' + ((j && j.msg) || '?') + ')');
+          if (!j || !j.payload) {
+            throw new Error('réponse sans payload (code ' + ((j && j.responseCode) ?? '?') + ', ' +
+              ((j && j.msg) || 'pas de message') + ')');
+          }
           return j.payload;
         } catch (e) {
           derniere = e;
@@ -105,18 +110,25 @@
 
   /**
    * Lit toutes les pages d'un dossier. On continue tant qu'une page apporte au moins un document
-   * nouveau : on ne se fie ni à documentsCount (peut-être plafonné) ni à la taille d'une page
-   * (le serveur peut en renvoyer moins que demandé), et une page qui ne renvoie que des doublons
-   * (paramètre page ignoré, ou dernière page répétée) arrête la lecture.
+   * nouveau : on ne se fie ni à documentsCount ni à la taille d'une page, et une page qui ne
+   * renvoie que des doublons (paramètre page ignoré, ou dernière page répétée) arrête la lecture.
+   *
+   * Si le compte reste suspect (moins de documents que documentsCount, ou un multiple exact de la
+   * taille de page), on essaie d'autres requêtes et on garde ce qu'elles apportent de nouveau :
+   * une grande page (resultNumber = 1000) et une numérotation des pages à partir de 0.
+   *
+   * Si la page 1 est illisible, on retente par pages de 10 ; si elle l'est encore, le dossier
+   * échoue. Une page suivante illisible rend le dossier partiel
+   * (erreur dans `partiel`), avec les documents déjà lus.
    */
   async function lireDossier(lire, id) {
     const docs = new Map();
     const sous = new Map();
     let directory = null;
     let pages = 0;
-    for (let page = 1; page <= PAGES_MAX; page++) {
-      const p = await lire(id, page);
-      pages = page;
+    let partiel = null;
+    const essais = [];
+    const prendre = p => {
       if (p.directory && !directory) directory = p.directory;
       for (const [sid, o] of sousDossiers(p, id)) if (!sous.has(sid)) sous.set(sid, o);
       let nouveaux = 0;
@@ -124,9 +136,39 @@
         const k = cleDoc(d);
         if (k && !docs.has(k)) { docs.set(k, d); nouveaux++; }
       }
-      if (nouveaux === 0) break;
+      return nouveaux;
+    };
+    const parcourirPages = async (premiere, taille, nom) => {
+      for (let page = premiere; page < premiere + PAGES_MAX; page++) {
+        let p;
+        try {
+          p = await lire(id, page, taille);
+        } catch (e) {
+          if (nom !== 'normal') { essais.push(nom + ' : ' + messageErreur(e)); return; }
+          if (!docs.size && !directory) throw e;
+          partiel = partiel || ('page ' + page + ' : ' + messageErreur(e));
+          return;
+        }
+        pages++;
+        const n = prendre(p);
+        if (n && nom !== 'normal') essais.push(nom + ' : +' + n);
+        if (n === 0) return;
+      }
+    };
+    const suspect = () => {
+      const annonce = directory && Number.isFinite(directory.documentsCount) ? directory.documentsCount : null;
+      return (annonce !== null && annonce > docs.size) || (docs.size > 0 && docs.size % TAILLE_PAGE === 0);
+    };
+    try {
+      await parcourirPages(1, TAILLE_PAGE, 'normal');
+    } catch (e) {
+      // le serveur échoue parfois sur une page de 50 : on retente par pages de 10
+      try { await parcourirPages(1, PETITE_PAGE, 'normal'); } catch (e2) { throw e; }
+      essais.push('pages de ' + PETITE_PAGE);
     }
-    return { directory, docs, sous, pages };
+    if (suspect()) await parcourirPages(1, GRANDE_PAGE, 'grande page');
+    if (suspect()) await parcourirPages(0, TAILLE_PAGE, 'pages depuis 0');
+    return { directory, docs, sous, pages, partiel, essais };
   }
 
   /** Remonte de dossier père en dossier père jusqu'au plus haut dossier lisible. */
@@ -169,6 +211,10 @@
       }
       const dir = r.directory || {};
       const annonce = Number.isFinite(dir.documentsCount) ? dir.documentsCount : null;
+      if (r.partiel) {
+        echecs.push({ idArbo: id, chemin, erreur: 'lecture partielle, ' + r.partiel });
+        journal('Dossier lu en partie : ' + chemin + ' (' + r.partiel + ')', 'warn');
+      }
       dossiers.set(id, {
         idArbo: id, chemin, nom: dir.nom ?? null, nomGed: dir.nomGed ?? null,
         pere: dir.pere ?? pere ?? null, documentsCount: annonce, trouves: r.docs.size,
@@ -177,8 +223,10 @@
         anomalies.push(chemin + ' : ' + annonce + ' document(s) annoncé(s), ' + r.docs.size + ' trouvé(s)');
       }
       for (const [k, d] of r.docs) if (!docs.has(k)) docs.set(k, { d, chemin, idArbo: id });
-      journal(chemin + ' : ' + r.docs.size + ' doc(s) en ' + r.pages + ' page(s), ' +
-        r.sous.size + ' sous-dossier(s)');
+      journal(chemin + ' : ' + r.docs.size + ' doc(s)' +
+        (annonce !== null && annonce !== r.docs.size ? ' (' + annonce + ' annoncé(s))' : '') +
+        ' en ' + r.pages + ' requête(s), ' + r.sous.size + ' sous-dossier(s)' +
+        (r.essais.length ? ' [' + r.essais.join(', ') + ']' : ''));
       const noms = new Set();
       for (const [sid, o] of r.sous) {
         let nom = nettoyer(o.nom || o.nomGed);
@@ -240,7 +288,9 @@
         e.zip = null;
       }
     }
-    const lus = new Set(enLigne.dossiers.keys());
+    // dossiers lus en entier : ni illisibles, ni lus en partie
+    const enEchec = new Set(enLigne.echecs.map(x => x.idArbo));
+    const lus = new Set([...enLigne.dossiers.keys()].filter(id => !enEchec.has(id)));
     const sansEchec = enLigne.echecs.length === 0;
     for (const [k, a] of anciens) {
       if (entrees.has(k)) continue;
@@ -359,7 +409,7 @@
       x => ligneDoc(x.cle) + ' : ' + x.erreur);
     section('Non téléchargés (arrêt demandé, retentés au prochain passage)', nonFaits, ligneDoc);
     section('Alertes de taille', alertes, x => ligneDoc(x.cle) + ' : ' + x.alerte);
-    section('Dossiers illisibles (leurs documents ne sont pas marqués disparus)', enLigne.echecs,
+    section('Dossiers illisibles ou lus en partie (rien n\'y est marqué disparu ; relancer le script)', enLigne.echecs,
       x => '  - ' + x.chemin + ' : ' + x.erreur);
     section('Anomalies de comptage', enLigne.anomalies, x => '  - ' + x);
     return L.join('\n') + '\n';
@@ -384,7 +434,7 @@
   const lib = {
     nettoyer, cleDoc, urlListe, urlFichier, lecteurListe, sousDossiers, lireDossier, trouverRacine,
     parcourir, comparer, attribuerFichier, telecharger, lotPlein, construireInventaire, rapport,
-    horodatage, lireInventaire, TAILLE_PAGE, TAILLE_MAX_ZIP, FORMAT, VERSION,
+    horodatage, lireInventaire, TAILLE_PAGE, GRANDE_PAGE, TAILLE_MAX_ZIP, FORMAT, VERSION,
   };
 
   if (typeof module !== 'undefined' && module.exports) {

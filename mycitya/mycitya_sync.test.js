@@ -19,14 +19,19 @@ const doc = (dossier, i, extra = {}) => ({
  * Extranet simulé : arbre { id: { nom, pere, docs, sous: [ids] } }. Options : taille de page
  * plafonnée par le serveur, paramètre page ignoré, documentsCount plafonné, dossiers en panne.
  */
-function extranet(arbre, { plafondPage = Infinity, ignorePage = false, plafondCompte = Infinity, enPanne = new Set() } = {}) {
+function extranet(arbre, {
+  plafondPage = Infinity, ignorePage = false, plafondCompte = Infinity, enPanne = new Set(),
+  depuisZero = false, pagesEnPanne = new Set(), tailleMaxSansPanne = Infinity,
+} = {}) {
   const appels = [];
-  const lire = async (id, page) => {
-    appels.push([id, page]);
+  const lire = async (id, page, tailleDemandee = lib.TAILLE_PAGE) => {
+    appels.push([id, page, tailleDemandee]);
     const d = arbre[id];
     if (!d || enPanne.has(id)) throw new Error('HTTP 500');
-    const taille = Math.min(lib.TAILLE_PAGE, plafondPage);
-    const p = ignorePage ? 1 : page;
+    if (pagesEnPanne.has(id + ':' + page) || tailleDemandee > tailleMaxSansPanne) throw new Error('réponse sans payload');
+    const taille = Math.min(tailleDemandee, plafondPage);
+    // depuisZero : la page 0 est la première, la page 1 la deuxième
+    const p = ignorePage ? 1 : depuisZero ? Math.max(page, 0) + 1 : page;
     return {
       directory: {
         idArbo: id, nom: d.nom, nomGed: d.nom, pere: d.pere, type: 'DOSSIER',
@@ -71,11 +76,43 @@ test('documentsCount plafonné à 50 : on ne s\'arrête pas à 50', async () => 
   assert.equal(r.docs.size, 123);
 });
 
-test('paramètre page ignoré : la page de doublons arrête la lecture', async () => {
+test('paramètre page ignoré : la page de doublons arrête la lecture, la grande page complète', async () => {
   const { lire, appels } = extranet(arbreType(), { ignorePage: true });
   const r = await lib.lireDossier(lire, 'F25');
+  assert.equal(r.docs.size, 123);
+  assert.deepEqual(r.essais, ['grande page : +73']);
+  assert.deepEqual(appels.map(a => a[2]), [50, 50, 1000, 1000]);
+});
+
+test('paramètre page ignoré et pages plafonnées à 50 : le manque est signalé', async () => {
+  const { lire } = extranet(arbreType(), { ignorePage: true, plafondPage: 50 });
+  const r = await lib.parcourir(lire, { id: 'F', directory: { nom: 'Factures' } });
   assert.equal(r.docs.size, 50);
-  assert.equal(appels.length, 2);
+  assert.deepEqual(r.anomalies, ['Factures/20250101 : 123 document(s) annoncé(s), 50 trouvé(s)']);
+});
+
+test('pages numérotées à partir de 0 : la lecture depuis 0 complète', async () => {
+  const { lire } = extranet(arbreType(), { depuisZero: true, plafondPage: 50 });
+  const r = await lib.lireDossier(lire, 'F25');
+  assert.equal(r.docs.size, 123);
+  assert.ok(r.essais.some(e => e.startsWith('pages depuis 0')));
+});
+
+test('page 2 illisible : dossier partiel, documents gardés, rien de disparu', async () => {
+  const arbre = arbreType();
+  const p1 = await passage(arbre, null);
+  const p2 = await passage(arbre, p1.inv, { pagesEnPanne: new Set(['F25:2']) });
+  assert.equal(p2.enLigne.echecs.length, 1);
+  assert.match(p2.enLigne.echecs[0].erreur, /lecture partielle, page 2/);
+  assert.ok(p2.enLigne.docs.has('STOCK/F25/0'));
+  assert.deepEqual(p2.changements.disparus, []);
+});
+
+test('page de 50 refusée par le serveur : on relit par pages de 10', async () => {
+  const { lire } = extranet(arbreType(), { tailleMaxSansPanne: 10 });
+  const r = await lib.lireDossier(lire, 'F25');
+  assert.equal(r.docs.size, 123);
+  assert.ok(r.essais.includes('pages de 10'));
 });
 
 test('les sous-dossiers sont trouvés, sans le dossier lui-même ni son père', () => {
@@ -109,8 +146,8 @@ test('parcours complet : chemins, anomalies et dossiers en échec', async () => 
 });
 
 /** Simule un passage : parcours, comparaison, tout téléchargé sauf les clés de echouent. */
-async function passage(arbre, precedent, { echouent = new Set(), enPanne = new Set() } = {}, quand = '2026-12-01T10:00:00.000Z') {
-  const lire = extranet(arbre, { enPanne }).lire;
+async function passage(arbre, precedent, { echouent = new Set(), enPanne = new Set(), pagesEnPanne = new Set() } = {}, quand = '2026-12-01T10:00:00.000Z') {
+  const lire = extranet(arbre, { enPanne, pagesEnPanne }).lire;
   const racine = await lib.trouverRacine(extranet(arbre, { enPanne: new Set(['HAUT']) }).lire, 'R');
   const enLigne = await lib.parcourir(lire, racine);
   const c = lib.comparer(precedent, enLigne, quand);
@@ -212,6 +249,7 @@ test('lecteur de liste : URL, droits et nouvelles tentatives', async () => {
     return { ok: true, json: async () => ({ payload: { docs: [] } }) };
   };
   const lire = lib.lecteurListe(f, 'Conseil syndical', { attendre: sansAttente });
+  assert.equal(new URL(lib.urlListe('x', 1, 'd', 1000), 'https://e.invalid').searchParams.get('resultNumber'), '1000');
   assert.deepEqual(await lire('a+b==', 2), { docs: [] });
   const u = new URL(urls[1], 'https://exemple.invalid');
   assert.equal(u.searchParams.get('id'), 'a+b==');

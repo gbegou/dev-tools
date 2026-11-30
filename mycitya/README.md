@@ -72,8 +72,20 @@ jour.
   `disparuLe`. Un dossier illisible ne fait rien disparaître.
 - **Doublons** : deux documents de même nom dans un dossier sont gardés tous les deux, le second
   avec sa date de mise en ligne dans le nom.
+- **Pagination** : un dossier est lu page par page jusqu'à ce qu'une page n'apporte plus rien. Si
+  le compte reste suspect (moins que le nombre annoncé, ou un multiple exact de 50), le script
+  essaie une grande page (1000 documents) et une numérotation des pages à partir de 0. Une page
+  refusée par le serveur est retentée, puis relue par pages de 10 ; un dossier lu en partie est
+  signalé et ne fait rien disparaître de l'inventaire.
 - **Dossier de départ** : le script le trouve dans les requêtes déjà faites par la page, sinon
   dans l'inventaire, sinon il le demande. La racine est trouvée en remontant les dossiers parents.
+
+## Diagnostic
+
+Si un dossier semble incomplet (le journal affiche « N annoncé(s) » à côté du nombre trouvé),
+[`diagnostic_pages.js`](diagnostic_pages.js) montre comment le site pagine : cliquer sur ce dossier
+(et sur sa page 2) dans la page Documents, puis coller le script dans la console. Il affiche les
+requêtes de la page et un tableau des documents reçus selon la page et la taille de page demandées.
 
 ## Inventaire
 
