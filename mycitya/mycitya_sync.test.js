@@ -17,11 +17,12 @@ const doc = (dossier, i, extra = {}) => ({
 
 /**
  * Extranet simulé : arbre { id: { nom, pere, docs, sous: [ids] } }. Options : taille de page
- * plafonnée par le serveur, paramètre page ignoré, documentsCount plafonné, dossiers en panne.
+ * plafonnée par le serveur, paramètre page ignoré, dossiers en panne. Comme le vrai site : page 0
+ * = page 1, une page au-delà de la dernière renvoie la dernière, documentsCount = documents de la page.
  */
 function extranet(arbre, {
-  plafondPage = Infinity, ignorePage = false, plafondCompte = Infinity, enPanne = new Set(),
-  depuisZero = false, pagesEnPanne = new Set(), tailleMaxSansPanne = Infinity,
+  plafondPage = Infinity, ignorePage = false, enPanne = new Set(),
+  pagesEnPanne = new Set(), tailleMaxSansPanne = Infinity,
 } = {}) {
   const appels = [];
   const lire = async (id, page, tailleDemandee = lib.TAILLE_PAGE) => {
@@ -30,14 +31,15 @@ function extranet(arbre, {
     if (!d || enPanne.has(id)) throw new Error('HTTP 500');
     if (pagesEnPanne.has(id + ':' + page) || tailleDemandee > tailleMaxSansPanne) throw new Error('réponse sans payload');
     const taille = Math.min(tailleDemandee, plafondPage);
-    // depuisZero : la page 0 est la première, la page 1 la deuxième
-    const p = ignorePage ? 1 : depuisZero ? Math.max(page, 0) + 1 : page;
+    const derniere = Math.max(1, Math.ceil(d.docs.length / taille));
+    const p = ignorePage ? 1 : Math.min(Math.max(page, 1), derniere);
+    const docs = d.docs.slice((p - 1) * taille, p * taille);
     return {
       directory: {
         idArbo: id, nom: d.nom, nomGed: d.nom, pere: d.pere, type: 'DOSSIER',
-        documentsCount: Math.min(d.docs.length, plafondCompte), foldersCount: d.sous.length,
+        documentsCount: docs.length, foldersCount: d.sous.length,
       },
-      docs: d.docs.slice((p - 1) * taille, p * taille),
+      docs,
       // forme supposée des sous-dossiers (non observée) : une liste d'objets dossier
       folders: d.sous.map(s => ({ idArbo: s, nom: arbre[s].nom, pere: id, type: 'DOSSIER' })),
     };
@@ -70,10 +72,14 @@ test('le serveur plafonne la taille des pages : on continue quand même', async 
   assert.equal(r.docs.size, 123);
 });
 
-test('documentsCount plafonné à 50 : on ne s\'arrête pas à 50', async () => {
-  const { lire } = extranet(arbreType(), { plafondCompte: 50 });
-  const r = await lib.lireDossier(lire, 'F25');
-  assert.equal(r.docs.size, 123);
+test('dossier de pile 100 documents : relu en grande page, rien de plus, signalé', async () => {
+  const arbre = arbreType();
+  arbre.F25.docs = arbre.F25.docs.slice(0, 100);
+  const { lire, appels } = extranet(arbre);
+  const r = await lib.parcourir(lire, { id: 'F', directory: { nom: 'Factures' } });
+  assert.equal(r.docs.size, 100);
+  assert.ok(appels.some(a => a[2] === 1000));
+  assert.deepEqual(r.anomalies, ['Factures/20250101 : exactement 100 documents, peut-être plafonné (à vérifier sur le site)']);
 });
 
 test('paramètre page ignoré : la page de doublons arrête la lecture, la grande page complète', async () => {
@@ -88,14 +94,7 @@ test('paramètre page ignoré et pages plafonnées à 50 : le manque est signal�
   const { lire } = extranet(arbreType(), { ignorePage: true, plafondPage: 50 });
   const r = await lib.parcourir(lire, { id: 'F', directory: { nom: 'Factures' } });
   assert.equal(r.docs.size, 50);
-  assert.deepEqual(r.anomalies, ['Factures/20250101 : 123 document(s) annoncé(s), 50 trouvé(s)']);
-});
-
-test('pages numérotées à partir de 0 : la lecture depuis 0 complète', async () => {
-  const { lire } = extranet(arbreType(), { depuisZero: true, plafondPage: 50 });
-  const r = await lib.lireDossier(lire, 'F25');
-  assert.equal(r.docs.size, 123);
-  assert.ok(r.essais.some(e => e.startsWith('pages depuis 0')));
+  assert.deepEqual(r.anomalies, ['Factures/20250101 : exactement 50 documents, peut-être plafonné (à vérifier sur le site)']);
 });
 
 test('page 2 illisible : dossier partiel, documents gardés, rien de disparu', async () => {
@@ -133,13 +132,13 @@ test('la racine est trouvée en remontant les pères, jusqu\'au plus haut lisibl
   assert.equal(r.directory.nom, 'Immeuble');
 });
 
-test('parcours complet : chemins, anomalies et dossiers en échec', async () => {
-  const { lire } = extranet(arbreType(), { plafondCompte: 50 });
+test('parcours complet : chemins et dossiers en échec', async () => {
+  const { lire } = extranet(arbreType());
   const racine = await lib.trouverRacine(extranet(arbreType(), { enPanne: new Set(['HAUT']) }).lire, 'A');
   const r = await lib.parcourir(lire, racine);
   assert.equal(r.docs.size, 1 + 123 + 3);
   assert.equal(r.docs.get('STOCK/F25/7').chemin, 'Immeuble/Factures/20250101');
-  assert.deepEqual(r.anomalies, ['Immeuble/Factures/20250101 : 50 document(s) annoncé(s), 123 trouvé(s)']);
+  assert.deepEqual(r.anomalies, []);
   const enPanne = await lib.parcourir(extranet(arbreType(), { enPanne: new Set(['F']) }).lire, racine);
   assert.equal(enPanne.echecs.length, 1);
   assert.equal(enPanne.echecs[0].chemin, 'Immeuble/Factures');

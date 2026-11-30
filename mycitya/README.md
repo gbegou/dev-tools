@@ -30,7 +30,7 @@ identifiant, ni mot de passe, ni cookie.
      le Drive du conseil syndical).
 
    Le dernier zip contient `nouveautes.txt` : documents nouveaux, modifiés, déplacés, disparus du
-   site, échecs de téléchargement et anomalies. Si Firefox demande l'autorisation de télécharger
+   site, échecs de téléchargement et dossiers à vérifier. Si Firefox demande l'autorisation de télécharger
    plusieurs fichiers, l'accepter.
 
 ### Variante : une ligne à coller (ou un marque-page)
@@ -72,9 +72,10 @@ jour.
   `disparuLe`. Un dossier illisible ne fait rien disparaître.
 - **Doublons** : deux documents de même nom dans un dossier sont gardés tous les deux, le second
   avec sa date de mise en ligne dans le nom.
-- **Pagination** : un dossier est lu page par page jusqu'à ce qu'une page n'apporte plus rien. Si
-  le compte reste suspect (moins que le nombre annoncé, ou un multiple exact de 50), le script
-  essaie une grande page (1000 documents) et une numérotation des pages à partir de 0. Une page
+- **Pagination** : un dossier est lu par pages de 50 jusqu'à ce qu'une page n'apporte plus rien
+  (au-delà de la dernière, le site renvoie la dernière page). Si un dossier compte pile 50, 100…
+  documents, le script le relit en une page de 1000 ; s'il en compte encore un multiple de 50, il
+  le signale comme « à vérifier ». Une page
   refusée par le serveur est retentée, puis relue par pages de 10 ; un dossier lu en partie est
   signalé et ne fait rien disparaître de l'inventaire.
 - **Dossier de départ** : le script le trouve dans les requêtes déjà faites par la page, sinon
@@ -82,15 +83,14 @@ jour.
 
 ## Diagnostic
 
-Si un dossier semble incomplet (le journal affiche « N annoncé(s) » à côté du nombre trouvé),
+Si un dossier semble incomplet (signalé « à vérifier », ou moins de documents que sur le site),
 [`diagnostic_pages.js`](diagnostic_pages.js) montre comment le site pagine : cliquer sur ce dossier
 (et sur sa page 2) dans la page Documents, puis coller le script dans la console. Il affiche les
 requêtes de la page et un tableau des documents reçus selon la page et la taille de page demandées.
 
 ## Inventaire
 
-`inventaire.json` contient la racine, les dossiers (chemin, nombre de documents annoncé et
-trouvé) et, pour chaque document : `chemin` (dossier), `nom`, `nomGed`, `extension`, `size`,
+`inventaire.json` contient la racine, les dossiers (chemin, nombre de documents trouvés) et, pour chaque document : `chemin` (dossier), `nom`, `nomGed`, `extension`, `size`,
 `dateUpload`, `dateCreated`, `emplacement`, `guid`, `idArbo` (dossier), `source`, `droits`,
 `fichier` (chemin dans les zips), `zip`, `telechargeLe`, `premiereVue`, `disparuLe`. Un document
 est identifié par son `emplacement` (à défaut son `guid`) ; il est retéléchargé si sa taille ou

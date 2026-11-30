@@ -110,12 +110,13 @@
 
   /**
    * Lit toutes les pages d'un dossier. On continue tant qu'une page apporte au moins un document
-   * nouveau : on ne se fie ni à documentsCount ni à la taille d'une page, et une page qui ne
-   * renvoie que des doublons (paramètre page ignoré, ou dernière page répétée) arrête la lecture.
+   * nouveau. Observé sur le site : les pages sont numérotées à partir de 1 (la page 0 renvoie la
+   * page 1), une page au-delà de la dernière renvoie la dernière page (donc des doublons, qui
+   * arrêtent la lecture), et documentsCount est le nombre de documents de la page renvoyée, pas
+   * celui du dossier : on ne s'y fie pas.
    *
-   * Si le compte reste suspect (moins de documents que documentsCount, ou un multiple exact de la
-   * taille de page), on essaie d'autres requêtes et on garde ce qu'elles apportent de nouveau :
-   * une grande page (resultNumber = 1000) et une numérotation des pages à partir de 0.
+   * Si le dossier compte un multiple exact de la taille de page (un plafond possible), on relit
+   * aussi une grande page (resultNumber = 1000) et on garde ce qu'elle apporte de nouveau.
    *
    * Si la page 1 est illisible, on retente par pages de 10 ; si elle l'est encore, le dossier
    * échoue. Une page suivante illisible rend le dossier partiel
@@ -155,10 +156,7 @@
         if (n === 0) return;
       }
     };
-    const suspect = () => {
-      const annonce = directory && Number.isFinite(directory.documentsCount) ? directory.documentsCount : null;
-      return (annonce !== null && annonce > docs.size) || (docs.size > 0 && docs.size % TAILLE_PAGE === 0);
-    };
+    const suspect = () => docs.size > 0 && docs.size % TAILLE_PAGE === 0;
     try {
       await parcourirPages(1, TAILLE_PAGE, 'normal');
     } catch (e) {
@@ -167,8 +165,7 @@
       essais.push('pages de ' + PETITE_PAGE);
     }
     if (suspect()) await parcourirPages(1, GRANDE_PAGE, 'grande page');
-    if (suspect()) await parcourirPages(0, TAILLE_PAGE, 'pages depuis 0');
-    return { directory, docs, sous, pages, partiel, essais };
+    return { directory, docs, sous, pages, partiel, essais, suspect: suspect() };
   }
 
   /** Remonte de dossier père en dossier père jusqu'au plus haut dossier lisible. */
@@ -189,8 +186,8 @@
 
   /**
    * Parcourt l'arbre depuis la racine. Renvoie les dossiers lus, les documents (clé -> document,
-   * chemin du dossier, idArbo), les dossiers en échec et les anomalies (nombre annoncé différent
-   * du nombre trouvé).
+   * chemin du dossier, idArbo), les dossiers en échec et les anomalies (dossier qui compte un
+   * multiple exact de la taille de page, même en grande page : un plafond possible).
    */
   async function parcourir(lire, racine, journal = () => {}) {
     const dossiers = new Map();
@@ -210,22 +207,19 @@
         return;
       }
       const dir = r.directory || {};
-      const annonce = Number.isFinite(dir.documentsCount) ? dir.documentsCount : null;
       if (r.partiel) {
         echecs.push({ idArbo: id, chemin, erreur: 'lecture partielle, ' + r.partiel });
         journal('Dossier lu en partie : ' + chemin + ' (' + r.partiel + ')', 'warn');
       }
       dossiers.set(id, {
         idArbo: id, chemin, nom: dir.nom ?? null, nomGed: dir.nomGed ?? null,
-        pere: dir.pere ?? pere ?? null, documentsCount: annonce, trouves: r.docs.size,
+        pere: dir.pere ?? pere ?? null, documents: r.docs.size,
       });
-      if (annonce !== null && annonce !== r.docs.size) {
-        anomalies.push(chemin + ' : ' + annonce + ' document(s) annoncé(s), ' + r.docs.size + ' trouvé(s)');
+      if (r.suspect) {
+        anomalies.push(chemin + ' : exactement ' + r.docs.size + ' documents, peut-être plafonné (à vérifier sur le site)');
       }
       for (const [k, d] of r.docs) if (!docs.has(k)) docs.set(k, { d, chemin, idArbo: id });
-      journal(chemin + ' : ' + r.docs.size + ' doc(s)' +
-        (annonce !== null && annonce !== r.docs.size ? ' (' + annonce + ' annoncé(s))' : '') +
-        ' en ' + r.pages + ' requête(s), ' + r.sous.size + ' sous-dossier(s)' +
+      journal(chemin + ' : ' + r.docs.size + ' doc(s) en ' + r.pages + ' requête(s), ' + r.sous.size + ' sous-dossier(s)' +
         (r.essais.length ? ' [' + r.essais.join(', ') + ']' : ''));
       const noms = new Set();
       for (const [sid, o] of r.sous) {
@@ -411,7 +405,7 @@
     section('Alertes de taille', alertes, x => ligneDoc(x.cle) + ' : ' + x.alerte);
     section('Dossiers illisibles ou lus en partie (rien n\'y est marqué disparu ; relancer le script)', enLigne.echecs,
       x => '  - ' + x.chemin + ' : ' + x.erreur);
-    section('Anomalies de comptage', enLigne.anomalies, x => '  - ' + x);
+    section('Dossiers à vérifier', enLigne.anomalies, x => '  - ' + x);
     return L.join('\n') + '\n';
   }
 
@@ -605,7 +599,7 @@
       panneau.etat('Parcours des dossiers…');
       const enLigne = await parcourir(lire, racine, t => { journal(t); panneau.ligne(t); });
       dire(enLigne.dossiers.size + ' dossier(s), ' + enLigne.docs.size + ' document(s) en ligne');
-      for (const a of enLigne.anomalies) journal('Anomalie : ' + a, 'warn');
+      for (const a of enLigne.anomalies) journal('À vérifier : ' + a, 'warn');
 
       // 4. comparaison
       const debut = new Date();
