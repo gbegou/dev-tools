@@ -33,6 +33,30 @@ identifiant, ni mot de passe, ni cookie.
    site, échecs de téléchargement et anomalies. Si Firefox demande l'autorisation de télécharger
    plusieurs fichiers, l'accepter.
 
+### Variante : une ligne à coller (ou un marque-page)
+
+Au lieu de copier tout le fichier, on peut coller à l'étape 4 cette ligne, qui charge le script
+depuis le dépôt (par jsDelivr, qui le sert depuis GitHub) :
+
+```js
+s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/gh/gbegou/dev-tools@main/mycitya/mycitya_sync.js'; document.head.appendChild(s);
+```
+
+Ou en faire un marque-page : nouveau marque-page dans Firefox, avec pour adresse
+
+```
+javascript:(()=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/gh/gbegou/dev-tools@main/mycitya/mycitya_sync.js?'+Date.now();document.head.appendChild(s)})()
+```
+
+puis cliquer dessus depuis la page Documents (plus besoin de F12, sauf pour suivre la console).
+
+- jsDelivr garde la version de `main` en cache jusqu'à quelques heures : juste après une mise à
+  jour du dépôt, l'ancienne version peut encore être servie.
+- Si la console affiche une erreur « Content-Security-Policy » (le site refuse le script), revenir
+  au copier-coller du fichier.
+- Ces deux variantes exécutent ce qui est dans le dépôt au moment du chargement : n'y mettre que du
+  code relu.
+
 Lancer le script de temps en temps (une fois par mois par exemple) suffit à garder une copie à
 jour.
 
