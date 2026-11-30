@@ -59,42 +59,30 @@ function arbreType() {
   };
 }
 
-test('un dossier de 123 documents est lu en entier, page après page', async () => {
-  const { lire } = extranet(arbreType());
+test('un dossier de 123 documents est lu en entier, par pages de 10 comme le site', async () => {
+  const { lire, appels } = extranet(arbreType());
   const r = await lib.lireDossier(lire, 'F25');
   assert.equal(r.docs.size, 123);
-  assert.equal(r.pages, 4); // 50 + 50 + 23 + une page vide
+  assert.equal(r.pages, 13); // 12 pages pleines, puis une de 3 qui arrête la lecture
+  assert.ok(appels.every(a => a[2] === 10));
+  assert.deepEqual(appels.map(a => a[1]), range(13).map(i => i + 1));
 });
 
-test('le serveur plafonne la taille des pages : on continue quand même', async () => {
-  const { lire } = extranet(arbreType(), { plafondPage: 20 });
-  const r = await lib.lireDossier(lire, 'F25');
-  assert.equal(r.docs.size, 123);
-});
-
-test('dossier de pile 100 documents : relu en grande page, rien de plus, signalé', async () => {
+test('un dossier de pile 120 documents : la page 13 répète la 12e et arrête la lecture', async () => {
   const arbre = arbreType();
-  arbre.F25.docs = arbre.F25.docs.slice(0, 100);
-  const { lire, appels } = extranet(arbre);
-  const r = await lib.parcourir(lire, { id: 'F', directory: { nom: 'Factures' } });
-  assert.equal(r.docs.size, 100);
-  assert.ok(appels.some(a => a[2] === 1000));
-  assert.deepEqual(r.anomalies, ['Factures/20250101 : exactement 100 documents, peut-être plafonné (à vérifier sur le site)']);
+  arbre.F25.docs = arbre.F25.docs.slice(0, 120);
+  const { lire } = extranet(arbre);
+  const r = await lib.lireDossier(lire, 'F25');
+  assert.equal(r.docs.size, 120);
+  assert.equal(r.pages, 13);
+  assert.equal(r.tronque, false);
 });
 
-test('paramètre page ignoré : la page de doublons arrête la lecture, la grande page complète', async () => {
+test('paramètre page ignoré : la page de doublons arrête la lecture, sans boucler', async () => {
   const { lire, appels } = extranet(arbreType(), { ignorePage: true });
   const r = await lib.lireDossier(lire, 'F25');
-  assert.equal(r.docs.size, 123);
-  assert.deepEqual(r.essais, ['grande page : +73']);
-  assert.deepEqual(appels.map(a => a[2]), [50, 50, 1000, 1000]);
-});
-
-test('paramètre page ignoré et pages plafonnées à 50 : le manque est signalé', async () => {
-  const { lire } = extranet(arbreType(), { ignorePage: true, plafondPage: 50 });
-  const r = await lib.parcourir(lire, { id: 'F', directory: { nom: 'Factures' } });
-  assert.equal(r.docs.size, 50);
-  assert.deepEqual(r.anomalies, ['Factures/20250101 : exactement 50 documents, peut-être plafonné (à vérifier sur le site)']);
+  assert.equal(r.docs.size, 10);
+  assert.equal(appels.length, 2);
 });
 
 test('page 2 illisible : dossier partiel, documents gardés, rien de disparu', async () => {
@@ -105,13 +93,6 @@ test('page 2 illisible : dossier partiel, documents gardés, rien de disparu', a
   assert.match(p2.enLigne.echecs[0].erreur, /lecture partielle, page 2/);
   assert.ok(p2.enLigne.docs.has('STOCK/F25/0'));
   assert.deepEqual(p2.changements.disparus, []);
-});
-
-test('page de 50 refusée par le serveur : on relit par pages de 10', async () => {
-  const { lire } = extranet(arbreType(), { tailleMaxSansPanne: 10 });
-  const r = await lib.lireDossier(lire, 'F25');
-  assert.equal(r.docs.size, 123);
-  assert.ok(r.essais.includes('pages de 10'));
 });
 
 test('les sous-dossiers sont trouvés, sans le dossier lui-même ni son père', () => {

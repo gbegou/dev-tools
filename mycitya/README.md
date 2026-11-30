@@ -64,12 +64,6 @@ jour.
 
 ## Ce qu'il faut savoir
 
-- **Problème connu (30/11/2026)** : les dossiers Factures annuels s'arrêtaient à 50 documents alors
-  que le site en affiche une dizaine de pages. La relecture en une page de 1000 est censée le
-  contourner, mais ce n'est pas vérifié sur le site ; la façon dont le site pagine ces dossiers
-  reste à éclaircir (requête envoyée au clic sur la page 3, dans l'onglet Réseau). En attendant,
-  ces dossiers peuvent être incomplets : ils sont signalés « à vérifier » à la fin.
-
 - **Échecs** : un fichier qui n'arrive pas est retenté 3 fois (le serveur coupe parfois les gros
   fichiers). S'il échoue encore, il est listé dans `nouveautes.txt` et dans la console, et il est
   retenté automatiquement au passage suivant.
@@ -80,18 +74,16 @@ jour.
   `disparuLe`. Un dossier illisible ne fait rien disparaître.
 - **Doublons** : deux documents de même nom dans un dossier sont gardés tous les deux, le second
   avec sa date de mise en ligne dans le nom.
-- **Pagination** : un dossier est lu par pages de 50 jusqu'à ce qu'une page n'apporte plus rien
-  (au-delà de la dernière, le site renvoie la dernière page). Si un dossier compte pile 50, 100…
-  documents, le script le relit en une page de 1000 ; s'il en compte encore un multiple de 50, il
-  le signale comme « à vérifier ». Une page
-  refusée par le serveur est retentée, puis relue par pages de 10 ; un dossier lu en partie est
-  signalé et ne fait rien disparaître de l'inventaire.
+- **Pagination** : un dossier est lu par pages de 10, comme le fait la page Documents du site
+  (`page=1, 2, 3…`), jusqu'à une page incomplète ou qui n'apporte rien de nouveau (au-delà de la
+  dernière, le site renvoie la dernière page). Une page refusée par le serveur est retentée ; un
+  dossier lu en partie est signalé et ne fait rien disparaître de l'inventaire.
 - **Dossier de départ** : le script le trouve dans les requêtes déjà faites par la page, sinon
   dans l'inventaire, sinon il le demande. La racine est trouvée en remontant les dossiers parents.
 
 ## Diagnostic
 
-Si un dossier semble incomplet (signalé « à vérifier », ou moins de documents que sur le site),
+Si un dossier semble incomplet (moins de documents que sur le site),
 [`diagnostic_pages.js`](diagnostic_pages.js) montre comment le site pagine : cliquer sur ce dossier
 (et sur sa page 2) dans la page Documents, puis coller le script dans la console. Il affiche les
 requêtes de la page et un tableau des documents reçus selon la page et la taille de page demandées.
@@ -110,6 +102,6 @@ sa date de mise en ligne change.
 node --test mycitya/*.test.js
 ```
 
-Les tests simulent l'extranet : pagination (dossiers de plus de 50 documents, pages plafonnées
-par le serveur, paramètre de page ignoré), arborescence, comparaison d'inventaires, nouvelles
+Les tests simulent l'extranet : pagination par 10 (dernière page répétée par le serveur, paramètre
+de page ignoré, page illisible), arborescence, comparaison d'inventaires, nouvelles
 tentatives et découpage en zips.
