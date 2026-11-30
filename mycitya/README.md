@@ -62,6 +62,12 @@ jour.
 
 ## Ce qu'il faut savoir
 
+- **Problème connu (30/11/2026)** : les dossiers Factures annuels s'arrêtaient à 50 documents alors
+  que le site en affiche une dizaine de pages. La relecture en une page de 1000 est censée le
+  contourner, mais ce n'est pas vérifié sur le site ; la façon dont le site pagine ces dossiers
+  reste à éclaircir (requête envoyée au clic sur la page 3, dans l'onglet Réseau). En attendant,
+  ces dossiers peuvent être incomplets : ils sont signalés « à vérifier » à la fin.
+
 - **Échecs** : un fichier qui n'arrive pas est retenté 3 fois (le serveur coupe parfois les gros
   fichiers). S'il échoue encore, il est listé dans `nouveautes.txt` et dans la console, et il est
   retenté automatiquement au passage suivant.
