@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Literal
 
 from anatole.export.latex import TARGETS, Target, to_latex
-from anatole.export.office import OfficeError, to_docx
+from anatole.export.office import to_docx
 from anatole.export.typst import to_typst
 from anatole.logging import get_logger
 from anatole.model import NotationSet
@@ -15,7 +15,6 @@ __all__ = [
     "OUTPUTS",
     "SUFFIXES",
     "TARGETS",
-    "OfficeError",
     "Output",
     "Target",
     "export",
@@ -129,7 +128,7 @@ def export(
     NotationError
         If the notations cannot be exported (see :func:`to_latex`), or ``language`` is not
         declared.
-    OfficeError
+    PandocError
         If a Word document cannot be written (pandoc missing or failing).
     OSError
         If the file cannot be written.

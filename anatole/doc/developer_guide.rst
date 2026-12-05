@@ -15,6 +15,8 @@ Layout
        export/latex.py   LaTeX export (commands; nomencl and acro, or glossaries-extra)
        export/typst.py   Typst export (functions, variables, acronyms, lists)
        export/office.py  Word export (pandoc, from a LaTeX source of the lists)
+       latex_import.py   import of LaTeX commands, nomenclature and acronyms (pandoc)
+       pandoc.py         pandoc, for the Word export and the LaTeX import
        preview.py        Typst rendering of a notation (optional typst package)
        cli.py            command line
        gui/              Tkinter interface: app (main window), groups (group editor),

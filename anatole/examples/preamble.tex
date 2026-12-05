@@ -1,0 +1,21 @@
+% An existing LaTeX preamble, to import: anatole import preamble.tex -o notations.toml --style vect
+\usepackage{amsmath,siunitx,xspace}
+\usepackage{nomencl}
+\usepackage{acro}
+
+\newcommand{\vect}[1]{\boldsymbol{#1}}
+\newcommand{\velocity}{\vect{u}}
+\newcommand\pressure{p}
+\newcommand{\blthickness}{\ensuremath{\delta}\xspace}  % usable in text
+\newcommand{\redelta}{\mathit{Re}_{\blthickness}}
+\newcommand{\norm}[1]{\left\lVert #1 \right\rVert}
+\DeclareMathOperator{\grad}{grad}
+\def\dd{\mathrm{d}}
+
+\nomenclature[A]{$\velocity$}{Velocity\nomunit{\si{\metre\per\second}}}
+\nomenclature{$\redelta$}{Reynolds number based on \blthickness}
+\nomenclature{$\delta$}{Boundary-layer thickness\nomunit{\si{\metre}}}
+\nomenclature{$\norm{\cdot}$}{Euclidean norm}
+
+\DeclareAcronym{cfd}{short = CFD, long = computational fluid dynamics}
+\DeclareAcronym{wrt}{short = w.r.t\acdot, long = {with respect to}, first-style = short}

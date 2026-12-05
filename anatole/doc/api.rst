@@ -35,6 +35,16 @@ Exports
 
 .. automodule:: anatole.export.office
 
+LaTeX import
+------------
+
+.. automodule:: anatole.latex_import
+
+Pandoc
+------
+
+.. automodule:: anatole.pandoc
+
 Preview
 -------
 

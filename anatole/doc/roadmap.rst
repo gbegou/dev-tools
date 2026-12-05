@@ -17,7 +17,6 @@ Ideas not done yet, roughly by priority.
 - Export options on the command line: the LaTeX definition command (``\providecommand``,
   ``\DeclareRobustCommand``), as :func:`~anatole.export.latex.to_latex` already
   takes.
-- Importing the commands of an existing LaTeX file (``\newcommand`` lines) into a notation file.
 - Keeping the comments of a notation file when the interface saves it (the TOML is
   rewritten, so comments are lost today).
 - GitLab CI, from the ``templates/gitlab-ci`` layout of dev-tools adapted to a pure Python

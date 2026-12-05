@@ -7,9 +7,7 @@ package, ``pip install anatole[office]``) from a LaTeX source. Units written wit
 unknown unit, an unknown command) is reported, by entry, and left out or kept as TeX.
 """
 
-import importlib.util
 import re
-import subprocess
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -19,35 +17,16 @@ from anatole.export._common import resolve_language, symbol
 from anatole.export.latex import LatexWriter
 from anatole.logging import get_logger
 from anatole.model import Acronym, Entry, Notation, NotationSet, Section
+from anatole.pandoc import is_available, run
 from anatole.typing import Language
 
-__all__ = ["OfficeError", "is_available", "to_docx"]
+__all__ = ["is_available", "to_docx"]
 
 _logger = get_logger(__name__)
 
 _SKIPPED = re.compile(r"\[INFO\] Skipped '(.+?)' at .*? line (\d+)")
 _ENSUREMATH = re.compile(r"\\ensuremath\{(.*)\}")
 _UNCONVERTED = re.compile(r"\[WARNING\] Could not convert TeX math (.+?), rendering as TeX")
-
-
-class OfficeError(RuntimeError):
-    """The Word export cannot run (pandoc missing or failing)."""
-
-
-def is_available() -> bool:
-    """Whether pandoc is available through ``pypandoc`` (``pip install anatole[office]``)."""
-    return importlib.util.find_spec("pypandoc") is not None
-
-
-def _pandoc() -> str:
-    try:
-        # An optional dependency, without type stubs.
-        import pypandoc  # noqa: PLC0415  # pyright: ignore[reportMissingTypeStubs]
-
-        path: object = pypandoc.get_pandoc_path()
-        return str(path)
-    except (ImportError, OSError) as error:
-        raise OfficeError("the Word export needs pandoc: pip install 'anatole[office]'") from error
 
 
 @dataclass(frozen=True, slots=True)
@@ -186,24 +165,20 @@ def to_docx(
 
     Raises
     ------
-    OfficeError
+    PandocError
         If pandoc is not available or fails.
     NotationError
         If ``language`` is not declared.
     """
     language = resolve_language(notations, language)
     source = _Builder(notations, language).source(nomenclature_title, acronyms_title)
-    command = [_pandoc(), "--from=latex", "--to=docx", "--verbose", f"--output={path}"]
+    arguments = ["--from=latex", "--to=docx", "--verbose", f"--output={path}"]
     if reference_doc is not None:
-        command.append(f"--reference-doc={reference_doc}")
+        arguments.append(f"--reference-doc={reference_doc}")
     with tempfile.TemporaryDirectory() as directory:
         input_path = Path(directory) / "notations.tex"
         _ = input_path.write_text(source.text, encoding="utf-8")
-        result = subprocess.run(
-            [*command, str(input_path)], capture_output=True, text=True, check=False
-        )
-    if result.returncode != 0:
-        raise OfficeError(f"pandoc failed: {result.stderr.strip()}")
+        result = run([*arguments, str(input_path)])
     problems = _problems(result.stderr, source, notations)
     for problem in problems:
         _logger.warning("%s", problem)

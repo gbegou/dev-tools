@@ -60,11 +60,16 @@ missing translation falls back on the default language):
 - to **Word**: the lists as a `.docx` document, with the symbols as Word equations and the
   siunitx units converted (with pandoc: `pip install 'anatole[office]'`).
 
+It also **imports** what you already have in LaTeX: `anatole import preamble.tex -o
+notations.toml` reads the `\newcommand`s, the nomenclature entries and the acronyms, and
+writes their Typst side.
+
 A graphical interface (Tkinter) browses, searches, creates, edits and translates the entries,
 styles and groups, with a Typst preview.
 
 ```console
 $ pip install -e '.[preview,office]'
+$ anatole import examples/preamble.tex -o my-notations.toml --style vect
 $ anatole gui examples/notations.toml
 $ anatole check examples/notations.toml
 $ anatole export examples/notations.toml notations.tex

@@ -30,6 +30,10 @@ class Prompts:
         """Ask for a line of text; ``None`` when cancelled."""
         return simpledialog.askstring(title, message, initialvalue=initial, parent=self.parent)
 
+    def info(self, message: str) -> None:
+        """Show a report."""
+        _ = messagebox.showinfo("ANATOLE", message, parent=self.parent)
+
     def error(self, message: str) -> None:
         """Show an error."""
         _ = messagebox.showerror("Error", message, parent=self.parent)

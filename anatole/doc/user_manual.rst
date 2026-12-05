@@ -12,7 +12,7 @@ interface needs the ``typst`` package:
 
    $ pip install anatole             # or: pip install -e . from a checkout
    $ pip install 'anatole[preview]'  # with the Typst preview
-   $ pip install 'anatole[office]'   # with the Word export (pandoc)
+   $ pip install 'anatole[office]'   # with the Word export and the LaTeX import (pandoc)
 
 This installs the ``anatole`` command (also ``python -m anatole``).
 
@@ -20,7 +20,9 @@ In short
 --------
 
 1. Write the notations and acronyms in a notation file (by hand, or with ``anatole gui``),
-   with their descriptions in one language or several (English, French...).
+   with their descriptions in one language or several (English, French...). Or start from
+   the LaTeX you have: ``anatole import preamble.tex -o notations.toml`` (see `Importing
+   from LaTeX`_).
 2. Export them, in the language of the document: ``anatole export notations.toml
    notations.tex`` and ``anatole export --language fr notations.toml notations.typ``.
 3. Use them: ``\velocity`` and ``\ac{cfd}`` in LaTeX, ``$velocity$`` and ``#cfd`` in Typst,
@@ -213,6 +215,65 @@ Reading a file checks every entry and reports every problem at once, each naming
 ``anatole check notations.toml`` runs the same checks, and lists the translations missing (an
 error only with ``--strict``). The checks do not compile the symbols: a LaTeX or Typst error in
 a symbol shows in the preview of the interface (Typst) or when the document is compiled.
+
+Importing from LaTeX
+--------------------
+
+``anatole import`` reads the notations you already have in LaTeX files (a preamble, a
+package, whole documents) and writes them to a notation file, new or to complete. It needs
+pandoc (``pip install 'anatole[office]'``), which writes the Typst texts from the LaTeX ones.
+With this preamble (``examples/preamble.tex``):
+
+.. literalinclude:: ../examples/preamble.tex
+   :language: latex
+
+.. code-block:: console
+
+   $ anatole import preamble.tex -o notations.toml --style vect --group symbols
+   to review: pressure: no nomenclature entry, the description is to write
+   to review: grad: no nomenclature entry, the description is to write
+   to review: dd: no nomenclature entry, the description is to write
+   notations.toml: 10 imported, 3 to review, 0 skipped
+
+What is read
+   - The commands: ``\newcommand``, ``\renewcommand``, ``\providecommand``,
+     ``\DeclareRobustCommand``, ``\def`` and ``\DeclareMathOperator``. Each becomes a
+     notation, with its arguments; ``\ensuremath`` and ``\xspace`` are dropped.
+   - The nomenclature entries (``\nomenclature``): they give the description and the units
+     (``\nomunit``) of the notation they show, found by its command (``$\velocity$``) or by
+     its definition (``$\delta$`` for ``\blthickness``).
+   - The acronyms: ``\DeclareAcronym`` (acro; an abbreviation with ``first-style = short``),
+     ``\newacronym`` and ``\newabbreviation`` (glossaries).
+
+What it makes of them
+   - A command that uses another imported command **refers** to it: ``\redelta`` gets the
+     symbol ``\mathit{Re}_@{blthickness}``.
+   - ``--style vect`` imports the command ``\vect`` (one argument) as a **style**, and the
+     commands written ``\vect{u}`` take it, with ``u`` as their symbol. Without it, ``\vect``
+     is a notation with an argument.
+   - The Typst texts come from pandoc: ``\boldsymbol{#1}`` gives ``bold(#1)``,
+     ``\si{\metre\per\second}`` gives *m s⁻¹*. In Typst, a command with arguments used by
+     another one is expanded (``∥@{velocity}∥`` for ``\norm{\velocity}``).
+   - ``--language`` says in which language the texts of the LaTeX files are (the default
+     language of the file by default); ``--group`` and ``--acronym-group`` put the imported
+     notations and acronyms in a group, created if needed.
+
+What to check
+   The command prints, and the interface shows:
+
+   - **to review**: a notation without nomenclature entry (its description is its name, to
+     write), a Typst text pandoc could not write (it is the LaTeX text as a string, so that
+     the Typst export still compiles, visibly wrong);
+   - **skipped**: a name already defined (the import completes a file, and can be run
+     again), a name that is not two letters or more, a command with an optional argument,
+     a definition that is not a symbol (``\@``, ``\if``...), a nomenclature entry that
+     shows no command.
+
+   The import is a start, to review in the interface: the automatic Typst is correct but not
+   always what you would write (``italic(R e)`` for ``\mathit{Re}``).
+
+From the interface, *File › Import from LaTeX* does the same into the open file, in the
+selected language; from Python, :func:`~anatole.latex_import.import_latex`.
 
 Languages
 ---------
@@ -447,8 +508,9 @@ Graphical interface
 - *Edit › Languages* sets the languages, the default one first (``en, fr``): add one, make
   another the default (every required text needs a translation in it), or remove one (its
   translations are dropped, after confirmation).
-- *File* opens and saves notation files (Ctrl+O, Ctrl+S) and exports to LaTeX, Typst and
-  Word (with the problems of the Word export, if any).
+- *File* opens and saves notation files (Ctrl+O, Ctrl+S), imports from LaTeX (see
+  `Importing from LaTeX`_) and exports to LaTeX, Typst and Word (with the problems of the
+  Word export, if any).
   Closing with unsaved changes asks whether to save them.
 
 The interface rewrites the file when it saves: comments are lost, and strings are written
@@ -470,6 +532,10 @@ Command line
    ``.sty``: LaTeX, ``.typ``: Typst, ``.docx``: Word) unless ``--format`` is given; the texts are in the
    default language unless ``--language`` is given; ``--latex-target`` chooses the LaTeX
    packages of the lists; ``--tag`` selects entries (see `Tags`_).
+
+``anatole import [-l LANGUAGE] [--style NAME]... [--group KEY] [--acronym-group KEY] LATEX... -o FILE``
+   Import the commands, nomenclature entries and acronyms of LaTeX files into the notation
+   file ``FILE``, created or completed (see `Importing from LaTeX`_).
 
 ``-v`` logs what is read and written. The exit code is 0 on success, 1 when a file cannot
 be read, is invalid or cannot be exported, and 2 on a usage error. The warnings (a

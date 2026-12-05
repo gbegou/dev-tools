@@ -32,6 +32,7 @@ class ScriptedPrompts(Prompts):
         self.text: str | None = None
         self.asked: list[str] = []
         self.errors: list[str] = []
+        self.reports: list[str] = []
 
     @override
     def ask_save(self, message: str) -> bool | None:
@@ -47,6 +48,10 @@ class ScriptedPrompts(Prompts):
     def ask_text(self, title: str, message: str, initial: str = "") -> str | None:
         self.asked.append(initial)
         return self.text
+
+    @override
+    def info(self, message: str) -> None:
+        self.reports.append(message)
 
     @override
     def error(self, message: str) -> None:
@@ -476,3 +481,21 @@ def test_export_to_word(rich: NotationApp, tmp_path: Path) -> None:
     assert app.apply()
     assert app.export("docx", tmp_path / "other.docx")
     assert "pressure': Word: \\furlong is not converted" in prompts(app).errors[-1]
+
+
+@pytest.mark.skipif(not office.is_available(), reason="needs pandoc (anatole[office])")
+def test_import_latex(app: NotationApp) -> None:
+    preamble = Path(__file__).resolve().parent.parent / "examples" / "preamble.tex"
+    prompts(app).text = None  # cancelled at the styles question
+    assert not app.import_latex(preamble)
+    prompts(app).text = "vect"
+    assert app.import_latex(preamble)
+    assert app.notations.style("vect").template.typst == "bold(#1)"
+    assert app.notations.notation("redelta").references() == ["blthickness"]
+    assert "item:cfd" in tree_items(app)
+    assert app.dirty
+    report = prompts(app).reports[-1]
+    assert report.startswith("8 imported: vect, pressure, blthickness, redelta, grad, dd, cfd, wrt")
+    assert r"command \velocity: 'velocity' is already defined" in report
+    assert not app.import_latex(preamble.with_name("missing.tex"))
+    assert prompts(app).errors

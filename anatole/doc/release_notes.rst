@@ -30,6 +30,9 @@ First version.
   ``notation-acronyms()``.
 - Word export (``.docx``, with pandoc): the lists, with the symbols as Word equations and the
   siunitx units converted; what cannot be converted is reported by entry.
+- LaTeX import (``anatole import``, with pandoc): the commands, nomenclature entries and
+  acronyms of existing LaTeX files, with their references, styles and Typst texts; what is to
+  review and what is skipped is reported.
 - Exports in a chosen language, falling back on the default language (with a warning) for
   the translations missing.
 - Graphical interface (Tkinter): a searchable tree of styles and entries by group, an editor

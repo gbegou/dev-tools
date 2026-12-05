@@ -1,4 +1,4 @@
-"""Command line: ``anatole {gui,check,list,export}``."""
+"""Command line: ``anatole {gui,check,list,export,import}``."""
 
 import argparse
 import logging
@@ -7,9 +7,11 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from anatole import __version__
-from anatole.export import OUTPUTS, SUFFIXES, TARGETS, OfficeError, Output, Target, export
-from anatole.io import load
-from anatole.model import Notation, NotationError
+from anatole.export import OUTPUTS, SUFFIXES, TARGETS, Output, Target, export
+from anatole.io import load, save
+from anatole.latex_import import import_latex
+from anatole.model import Notation, NotationError, NotationSet
+from anatole.pandoc import PandocError
 from anatole.typing import FORMATS, Format, Language
 
 __all__ = ["main"]
@@ -25,6 +27,9 @@ class _Arguments(argparse.Namespace):
     output: Path | None = None
     format: Output | None = None
     reference_doc: Path | None = None
+    styles: list[str] = []  # noqa: RUF012  # replaced, not mutated, by argparse
+    group: str = ""
+    acronym_group: str = ""
     language: Language | None = None
     strict: bool = False
     target: Target = "nomencl+acro"
@@ -101,7 +106,60 @@ def _parser() -> argparse.ArgumentParser:
         metavar="DOCX",
         help="a Word document whose styles the Word export takes",
     )
+    import_ = commands.add_parser(
+        "import",
+        help="import the commands, nomenclature and acronyms of LaTeX files",
+        description="Import the commands (\\newcommand, \\def, \\DeclareMathOperator), the "
+        + "nomenclature entries and the acronyms (acro, glossaries) of LaTeX files into a "
+        + "notation file, created or completed. The Typst texts are written by pandoc. What "
+        + "is to review and what is skipped is listed.",
+    )
+    _ = import_.add_argument("files", nargs="+", type=Path, metavar="latex", help="LaTeX files")
+    _ = import_.add_argument(
+        "-o", "--output", type=Path, required=True, help="the notation file to create or complete"
+    )
+    _ = import_.add_argument(
+        "-l", "--language", help="the language of the texts of the LaTeX files"
+    )
+    _ = import_.add_argument(
+        "--style",
+        action="append",
+        dest="styles",
+        default=[],
+        metavar="NAME",
+        help="import this command of one argument as a style (repeat for several)",
+    )
+    _ = import_.add_argument("--group", default="", help="the group of the imported notations")
+    _ = import_.add_argument(
+        "--acronym-group", default="", help="the group of the imported acronyms"
+    )
     return parser
+
+
+def _import(arguments: _Arguments) -> int:
+    output = arguments.output
+    assert output is not None
+    notations = load(output) if output.exists() else None
+    if notations is None and arguments.language:
+        notations = NotationSet(languages=[arguments.language])
+    text = "\n".join(file.read_text(encoding="utf-8") for file in arguments.files)
+    result = import_latex(
+        text,
+        notations,
+        language=arguments.language,
+        styles=arguments.styles,
+        group=arguments.group,
+        acronym_group=arguments.acronym_group,
+    )
+    save(result.notations, output)
+    for title, messages in (("to review", result.review), ("skipped", result.skipped)):
+        for message in messages:
+            print(f"{title}: {message}")
+    print(
+        f"{output}: {len(result.imported)} imported, {len(result.review)} to review, "
+        + f"{len(result.skipped)} skipped"
+    )
+    return 0
 
 
 def _check(files: Sequence[Path], *, strict: bool) -> int:
@@ -189,6 +247,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     file, output = arguments.file, arguments.output
     try:
         match arguments.command:
+            case "import":
+                return _import(arguments)
             case "check":
                 return _check(arguments.files, strict=arguments.strict)
             case "list" if file is not None:
@@ -208,6 +268,6 @@ def main(argv: Sequence[str] | None = None) -> int:
                 from anatole.gui import run  # noqa: PLC0415  # tkinter only when needed
 
                 return run(file)
-    except (OSError, ValueError, OfficeError) as error:  # NotationError is a ValueError
+    except (OSError, ValueError, PandocError) as error:  # NotationError is a ValueError
         print(error, file=sys.stderr)
         return 1

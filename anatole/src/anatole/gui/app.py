@@ -8,17 +8,20 @@ from tkinter import ttk
 from typing import final
 
 from anatole import preview
-from anatole.export import TARGETS, OfficeError, Output, Target, export
+from anatole.export import TARGETS, Output, Target, export
 from anatole.gui.form import KINDS, ItemForm, Kind, kind_of, language_key, matches
 from anatole.gui.groups import GroupsDialog
 from anatole.gui.prompts import FileTypes, Prompts
 from anatole.io import load, save
+from anatole.latex_import import import_latex
 from anatole.model import Acronym, Item, Notation, NotationError, NotationSet, Style, Translated
+from anatole.pandoc import PandocError
 from anatole.typing import FORMATS
 
 __all__ = ["NotationApp"]
 
 NOTATION_FILES: FileTypes = [("Notation files", "*.toml"), ("All files", "*")]
+LATEX_FILES: FileTypes = [("LaTeX", "*.tex *.sty"), ("All files", "*")]
 EXPORT_FILES: dict[Output, FileTypes] = {
     "latex": [("LaTeX", "*.tex"), ("All files", "*")],
     "typst": [("Typst", "*.typ"), ("All files", "*")],
@@ -166,6 +169,7 @@ class NotationApp:
         file.add_command(label="Save", accelerator="Ctrl+S", command=self.save)
         file.add_command(label="Save as…", command=self.save_as)
         file.add_separator()
+        file.add_command(label="Import from LaTeX…", command=self.import_latex)
         file.add_command(label="Export to LaTeX…", command=lambda: self.export("latex"))
         file.add_command(label="Export to Typst…", command=lambda: self.export("typst"))
         file.add_command(label="Export to Word…", command=lambda: self.export("docx"))
@@ -711,6 +715,45 @@ class NotationApp:
         self.write_form(ItemForm())
         self.refresh_tree()
 
+    def import_latex(self, path: Path | None = None) -> bool:
+        r"""Import the commands, nomenclature and acronyms of a LaTeX file into the set.
+
+        The file is asked for when ``path`` is ``None``, then the commands to import as styles
+        (``vect``). The texts are imported in the selected language. A report lists what was
+        imported, what is to review and what was skipped; return whether items were imported.
+        """
+        if not self._settle_form():
+            return False
+        path = path or self.prompts.open_path(LATEX_FILES)
+        if path is None:
+            return False
+        answer = self.prompts.ask_text(
+            "Styles",
+            "Commands of one argument to import as styles (vect, tens...), if any:",
+        )
+        if answer is None:
+            return False
+        try:
+            result = import_latex(
+                path.read_text(encoding="utf-8"),
+                self.notations,
+                language=self.language.get(),
+                styles=[name for name in re.split(r"[\s,;\\]+", answer) if name],
+            )
+        except (OSError, UnicodeDecodeError, NotationError, PandocError) as error:
+            self.prompts.error(str(error))
+            return False
+        if result.imported:
+            self.notations = result.notations
+            self._set_dirty(True)
+            self.refresh_tree()
+        report = [f"{len(result.imported)} imported: {', '.join(result.imported) or 'none'}"]
+        for title, messages in (("To review", result.review), ("Skipped", result.skipped)):
+            if messages:
+                report.extend(["", f"{title}:", *messages])
+        self.prompts.info("\n".join(report))
+        return bool(result.imported)
+
     def save(self) -> bool:
         """Save to the current file (asked for when there is none); return whether it saved."""
         if not self._settle_form():
@@ -753,7 +796,7 @@ class NotationApp:
             problems = export(
                 self.notations, path, fmt, language=language, target=target, source=source
             )
-        except (OSError, NotationError, OfficeError) as error:
+        except (OSError, NotationError, PandocError) as error:
             self.prompts.error(str(error))
             return False
         if problems:
