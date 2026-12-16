@@ -15,6 +15,7 @@ Rules and tools I give to Claude, reusable across projects.
 | `doc/official_and_github.md` | The workflow between an official repository and its GitHub copy, with the two tools, step by step |
 | `doc/development_tutorial.md` | A tutorial of the development tools of the projects, with the key concepts: git, submodules, CMake, project_utils, std_e, pybind11, modulefiles, GitLab and its CI, and walkthroughs that use them together |
 | `doc/pyright_report.md` | Working through a basedpyright report with `tools/pyright_report.py`: a worked example, the filters, recipes (a library's API change, triage, CI gate) |
+| `mycitya/` | `mycitya_sync.js`, pasted in the browser console on my.citya.com: downloads a co-ownership's documents from the MyCitya extranet (whole folder tree, every page) into zips of at most 150 MB, with an inventory so that the next run downloads only what changed; README in French, tests with `node --test mycitya/*.test.js` |
 
 ## Use in a project
 
