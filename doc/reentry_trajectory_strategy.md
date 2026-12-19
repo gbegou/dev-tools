@@ -114,6 +114,48 @@ without conversion.
 
   so that the heat equations are integrated along any drawn trajectory without new CFD.
 
+## Wall temperature and quasi-steady flow
+
+Proposals under discussion, not decided.
+
+The wall temperature at a flight state depends on the trajectory that led to it, so the
+coefficients are not a function of (Mach, $\alpha_T$, $Z$) alone. The flow itself stays
+quasi-steady: it adjusts to the instantaneous wall temperature much faster than the wall heats.
+The memory is in the wall, and it is carried by the heat equations, integrated with the
+trajectory. Two ways to keep the kriging independent of the trajectory:
+
+- wall temperature as a surrogate input: a reference wall temperature in the design, and a
+  sensitivity of the coefficients to one representative wall temperature (a few points
+  computed at two wall temperatures). The trajectory evaluates the surrogate with the
+  temperature its own heat equations give;
+- wall temperature of the nominal trajectory, $T_{w,nom}(Z)$, used for the whole design: the
+  dispersed trajectories are assumed to heat the wall like the nominal one.
+
+For the heat flux, $q_w = C_H\,(h_{aw} - h_w)$ carries the local wall temperature explicitly;
+the effect of the upstream wall temperature on the boundary layer is neglected.
+
+To measure first: the sensitivity of $C_A$ and of the centre of pressure to the wall
+temperature, at a high-altitude point (viscous interaction) and near peak heating. If it is
+below the CFD uncertainty factors, the fixed temperature stays.
+
+Transition by N factors depends strongly on the wall temperature: this coupling comes back
+with that step.
+
+## Points on the nominal trajectory
+
+Proposal under discussion. $\alpha_T$ oscillates many times along the trajectory, so
+instantaneous points would sample the oscillation at random. Instead:
+
+- stations in (Mach, $Z$) along the trajectory, denser around peak heating and $Z_{tr}$;
+- at each station, a few $\alpha_T$ values spanning the local oscillation envelope
+  (the flux is not linear in $\alpha_T$, so the mean incidence is not enough);
+- the heat equations are integrated in time with the true $\alpha_T(t)$ and $\phi(t)$,
+  interpolating in this tube.
+
+The wall temperature sent back to the half-geometry CFD must be symmetric about the wind
+plane: the roll average if $\phi$ sweeps all azimuths, the field itself if $\phi$ stays
+fixed.
+
 ## Dispersion
 
 Drawn parameters, by kind:
@@ -135,8 +177,10 @@ Drawn parameters, by kind:
   function, or neglected.
 - Value of the fixed wall temperature in the first design, and sensitivity of the forces to
   it.
-- Step 4: choice of the points on a 6-DOF trajectory where $\alpha_T$ oscillates; convergence
-  criterion of the coupling; whether the coupled forces send back to step 3.
+- Wall temperature in the surrogate: input with a sensitivity, nominal history, or fixed
+  (after the sensitivity is measured).
+- Step 4: number of stations and of $\alpha_T$ values per station; convergence criterion of
+  the coupling.
 - TAME: convergence criterion of the nominal trajectory, and infill criterion once the
   trajectories are dispersed.
 - Newtonian results as the kriging trend (co-kriging) or only for the first trajectory.
