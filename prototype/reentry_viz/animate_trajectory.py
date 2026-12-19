@@ -3,6 +3,8 @@
 Views:
 - the body in inertial axes (drawn with z up), with its axis, the angular momentum, the
   rotation vector and the air-relative velocity, and the trail of its nose;
+- the whole trajectory in Earth axes (downrange, crossrange, altitude), with the body's
+  position and the direction of its axis;
 - the nose trace in the plane normal to the velocity, in a frame that does not roll: a circle
   while no torque acts (Poinsot), then a rosette that tightens;
 - strips: altitude, total incidence, spin rate against pitch frequency.
@@ -88,12 +90,21 @@ def build_figure(
     nose_body = mesh.points[np.argmax(mesh.points[:, 0])]
     nose_trail = np.einsum("nij,j->ni", d.matrix, nose_body) @ DISPLAY.T
 
-    fig = plt.figure(figsize=(14, 8))
+    fig = plt.figure(figsize=(16, 9))
     grid = fig.add_gridspec(
-        3, 3, width_ratios=[1.6, 1, 1.1], hspace=0.3, wspace=0.35, left=0.0, right=0.97, top=0.93, bottom=0.08
+        2,
+        3,
+        width_ratios=[1.35, 1.15, 1],
+        hspace=0.25,
+        wspace=0.2,
+        left=0.0,
+        right=0.97,
+        top=0.93,
+        bottom=0.08,
     )
+    strip_grid = grid[:, 2].subgridspec(3, 1, hspace=0.3)
 
-    ax3: Any = fig.add_subplot(grid[:, 0], projection="3d")
+    ax3: Any = fig.add_subplot(grid[:, 0], projection="3d")  # body
     ax3.set(xlim=(-reach, reach), ylim=(-reach, reach), zlim=(-reach, reach))
     ax3.set_box_aspect((1, 1, 1), zoom=1.35)
     ax3.set_xlabel("downrange", labelpad=-10), ax3.set_ylabel("left", labelpad=-10)
@@ -122,7 +133,27 @@ def build_figure(
     ax3.legend(loc="lower left", fontsize=8)
     title = ax3.set_title("")
 
-    ax_nose = fig.add_subplot(grid[0:2, 1])
+    # whole trajectory, Earth axes drawn with the altitude up
+    path = trajectory.position @ DISPLAY.T / 1e3
+    ax_path: Any = fig.add_subplot(grid[0, 1], projection="3d")
+    span = float(max(np.ptp(path[:, 0]), np.ptp(path[:, 2])))
+    ax_path.set(xlim=(path[:, 0].min(), path[:, 0].min() + span), ylim=(-span / 4, span / 4), zlim=(0, span))
+    ax_path.set_box_aspect((1, 0.5, 1), zoom=1.1)
+    ax_path.set(xlabel="downrange (km)", ylabel="left (km)", zlabel="altitude (km)")
+    ax_path.view_init(elev=15, azim=-70)
+    ax_path.set_yticks([-round(span / 5, -1), 0, round(span / 5, -1)])
+    ax_path.set_title("Trajectory, Earth axes")
+    free = d.torque_free
+    ax_path.plot(*path[free].T, color="tab:orange", linewidth=1.5, label="no torque")
+    ax_path.plot(*path[~free].T, color="tab:purple", linewidth=1.5, label="aerodynamic moments")
+    ax_path.plot(path[:, 0], path[:, 1], 0 * path[:, 2], color="gray", linewidth=0.8, linestyle=":")
+    ax_path.legend(loc="upper right", fontsize=8)
+    (path_point,) = ax_path.plot([], [], [], "o", color="tab:red")
+    (path_drop,) = ax_path.plot([], [], [], color="gray", linewidth=0.6)
+    (path_axis,) = ax_path.plot([], [], [], color="black", linewidth=2)
+    axis_length = 0.12 * span  # km, the body's axis drawn far larger than the body
+
+    ax_nose = fig.add_subplot(grid[1, 1])
     limit = 1.1 * float(np.abs(d.nose).max())
     ax_nose.set(xlim=(-limit, limit), ylim=(-limit, limit), aspect="equal")
     ax_nose.set(xlabel="nose right of the velocity (deg)", ylabel="nose above the velocity (deg)")
@@ -132,7 +163,7 @@ def build_figure(
     (nose_line,) = ax_nose.plot([], [], color="black", linewidth=1.0)
     (nose_point,) = ax_nose.plot([], [], "o", color="tab:red")
 
-    strips = [fig.add_subplot(grid[k, 2]) for k in range(3)]
+    strips = [fig.add_subplot(strip_grid[k]) for k in range(3)]
     strips[0].plot(t, d.altitude / 1e3, color="black")
     strips[0].axhline(atmosphere.z_aero / 1e3, color="tab:orange", linestyle="--", label="$Z_{aero}$")
     strips[0].set_ylabel("altitude (km)"), strips[0].legend(fontsize=8)
@@ -154,6 +185,11 @@ def build_figure(
             line.set_data_3d([0, tip[0]], [0, tip[1]], [0, tip[2]])
         start = max(0, i - trail_length)
         trail.set_data_3d(*nose_trail[start : i + 1].T)
+        here = path[i]
+        tip = here + axis_length * (DISPLAY @ d.axis[i])
+        path_point.set_data_3d([here[0]], [here[1]], [here[2]])
+        path_drop.set_data_3d([here[0], here[0]], [here[1], here[1]], [0, here[2]])
+        path_axis.set_data_3d([here[0], tip[0]], [here[1], tip[1]], [here[2], tip[2]])
         nose_line.set_data(d.nose[start : i + 1, 0], d.nose[start : i + 1, 1])
         nose_point.set_data([d.nose[i, 0]], [d.nose[i, 1]])
         for cursor in cursors:
