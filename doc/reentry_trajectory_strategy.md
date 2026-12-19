@@ -365,3 +365,61 @@ Drawn parameters, by kind:
 - Tolerances of the final checks.
 - Output of interest (impact dispersion, wall temperature at the probes, thermal sizing).
 - Mapping of each step onto numbat and kord, once they are attached to a session.
+
+## Glossary
+
+Conventions to check against the flight mechanics solver: the reference length of the moments
+and of the reduced rates ($L$ or $D$), and $2V$ or $V$ in the reduced rates.
+
+Reference quantities: $\bar q = \tfrac12 \rho V^2$ dynamic pressure, $S$ reference area, $L$
+reference length, $D$ diameter. Body axes: $x$ forward, $y$ right, $z$ down.
+
+### Forces and moments
+
+| Symbol | Name | Definition |
+|---|---|---|
+| $C_A$ | axial force | $F_x = -\bar q S\, C_A$ |
+| $C_Y$ | side force | $F_y = \bar q S\, C_Y$ |
+| $C_N$ | normal force | $F_z = -\bar q S\, C_N$ |
+| $C_D$ | drag | force along the air-relative velocity, opposed to it |
+| $C_l$ | roll moment | $M_x = \bar q S L\, C_l$ |
+| $C_m$ | pitch moment | $M_y = \bar q S L\, C_m$, about the centre of gravity |
+| $C_n$ | yaw moment | $M_z = \bar q S L\, C_n$ |
+| $C_N'$, $C_m'$ | normal force and pitch moment in the incidence plane | what the half-geometry CFD at $(\alpha_T, 0)$ gives, before the rotation by $\phi$ |
+| centre of pressure | | point of the axis where the normal force applies: $x_{cp} - x_{cg} = -L\, C_m' / C_N'$, positive aft |
+
+### Derivatives
+
+| Symbol | Name | Definition |
+|---|---|---|
+| $C_{m_\alpha}$ | static pitch stiffness | $\partial C_m / \partial \alpha$; negative for a stable body; sets the frequency of the incidence oscillation |
+| $C_{m_q}$ | pitch damping | $\partial C_m / \partial (qL/2V)$, with $q$ the pitch rate; normally negative |
+| $C_{m_{\dot\alpha}}$ | lag of the pitch moment | $\partial C_m / \partial (\dot\alpha L/2V)$; carries the time lag of the flow; flies summed with $C_{m_q}$ |
+| $C_{n_r}$ | yaw damping | $\partial C_n / \partial (rL/2V)$, with $r$ the yaw rate; equal to $C_{m_q}$ for an axisymmetric body |
+| $C_{l_p}$ | roll damping | $\partial C_l / \partial (pD/2V)$, with $p$ the spin rate; wall friction alone for an axisymmetric body |
+
+### Angles and rates
+
+| Symbol | Name | Definition |
+|---|---|---|
+| $\alpha$, $\beta$ | incidence, sideslip | $\tan\alpha = w/u$, $\sin\beta = v/V$ |
+| $\alpha_T$ | total incidence | angle between the body axis and the air-relative velocity, in $[0, \pi]$ |
+| $\phi$ | roll angle of the wind | azimuth of the windward meridian in body axes, $\operatorname{atan2}(v, w)$ |
+| $\theta$, $\theta'$ | azimuth of a wall point | in body axes; from the windward meridian, $\theta' = \theta - \phi$ |
+| $\gamma$ | flight path angle | angle of the velocity below the local horizontal |
+| $p$, $q$, $r$ | roll, pitch and yaw rates | body axes; $q$ alone is the pitch rate, $\bar q$ the dynamic pressure, $q_w$ the wall heat flux |
+| $pD/2V$ | spin parameter | reduced spin rate; sizes the Magnus terms |
+
+### Wall and boundary layer
+
+| Symbol | Name | Definition |
+|---|---|---|
+| $q_w$ | wall heat flux | from the flow to the wall |
+| $C_H$ | heat transfer coefficient | $q_w = C_H\,(h_{aw} - h_w)$, as a mass flux; $h_{aw}$ adiabatic wall enthalpy, $h_w$ gas enthalpy at the wall temperature |
+| $T_w$ | wall temperature | |
+| $s$ | curvilinear abscissa | along a meridian, from the nose |
+| $x_{tr}$ | transition location | |
+| $Re_\theta$, $M_e$ | momentum thickness Reynolds number, edge Mach number | at the boundary layer's edge |
+| $N$ | N factor | logarithm of the amplification of an instability; transition where it reaches a critical value |
+| $Z_{aero}$, $Z_{tr}$ | regime altitudes | aerodynamic onset, transition |
+| $H$ | scale height | $\rho \propto e^{-Z/H}$ |
