@@ -34,6 +34,51 @@ now so that this costs nothing later:
   at $Z_{tr}$);
 - heat flux is stored by station, not as an integrated value.
 
+## Regime criteria
+
+Proposals under discussion, not decided. The threshold values quoted are orders of magnitude,
+unchecked against a source.
+
+### Upper limit
+
+$Z_{aero}$ covers three different thresholds, which need not be the same altitude:
+
+- moments: where the attitude starts to feel the air. The density grows exponentially (scale
+  height $H$), so what was accumulated above an altitude is about what the last scale height
+  gives. The pitch frequency times the time spent in one scale height is small:
+
+  $$\frac{\bar q\, S L\, |C_{m_\alpha}|}{I} \left(\frac{H}{V \sin\gamma}\right)^2 = \varepsilon
+  \quad\Longrightarrow\quad
+  \rho(Z_{aero}) = \frac{2\, \varepsilon\, I \sin^2\gamma}{S L\, |C_{m_\alpha}|\, H^2}$$
+
+  with $I$ the transverse inertia and $\gamma$ the flight path angle. The velocity cancels.
+  The same argument on the drag gives $\rho\, S\, C_D\, H / (2 m \sin\gamma) = \varepsilon$, a
+  lower altitude;
+- continuum: where the CFD replaces the Newtonian solver with a bridging function, on a
+  Knudsen number based on the body length (about $10^{-2}$);
+- heating: where the fixed wall temperature ends. The free-molecular flux
+  $\tfrac12 \rho V^3$ bounds the heat flux; over one scale height it raises the wall
+  temperature by less than a tolerance.
+
+Since the Newtonian aerodynamics cost nothing, they can start at the entry point: the moment
+criterion is then only a check, made on step 0, and the limits that matter are the continuum
+and the heating ones.
+
+### Transition
+
+For the fixed $Z_{tr}$ of the first step:
+
+- criterion: $Re_\theta / M_e$ at the end of the cylinder, from the laminar boundary layer on
+  the nominal trajectory (a few hundred). With the flare, what matters first for the forces is
+  the junction: a separated shear layer goes turbulent at a lower Reynolds number than an
+  attached boundary layer, so the attached criterion gives a late (low) $Z_{tr}$;
+- no single $Z_{tr}$ is conservative: an early transition is the severe case for the heat
+  flux, a late one for the static margin (a laminar separation is longer and the flare less
+  efficient). The first step flies both a high and a low $Z_{tr}$;
+- these two altitudes are the limits of the laminar and turbulent overlap;
+- $Z_{tr}$ depends on the trajectory: it is evaluated on the step 0 trajectory and once more
+  on the converged nominal one.
+
 ## Aerodynamic model
 
 ### Inputs and outputs
@@ -264,8 +309,8 @@ Drawn parameters, by kind:
 
 ## Open points
 
-- Criteria behind $Z_{aero}$ and $Z_{tr}$ (dynamic pressure or Knudsen number, a Reynolds
-  criterion), and the width of the laminar and turbulent overlap.
+- Regime criteria: one upper limit or three (moments, continuum, heating); tolerances;
+  constant of the transition criterion and its two bounds.
 - Rarefied regime between no aerodynamics and continuum laminar: Newtonian with a bridging
   function, or neglected.
 - Value of the fixed wall temperature in the first design, and sensitivity of the forces to
