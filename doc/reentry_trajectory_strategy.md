@@ -118,8 +118,8 @@ without conversion.
 
 ## Entry attitude and first design
 
-The entry attitude is dispersed. Outside the atmosphere the spin holds the axis in inertial
-space, so the incidence at aerodynamic onset is the angle between that axis and the
+The entry attitude is dispersed. Outside the atmosphere no torque acts and the axis keeps its
+direction in inertial space, so the incidence at aerodynamic onset is the angle between that axis and the
 air-relative velocity: it is set by the attitude draw, then converges as the dynamic pressure
 builds. Proposals under discussion:
 
@@ -174,20 +174,20 @@ instantaneous points would sample the oscillation at random. Instead:
 
 ## Spin
 
-The body spins. Consequences, to be checked with numbers:
+The body spins slowly. Consequences:
 
-- $\phi$ sweeps all azimuths, so the wall temperature sent back to the half-geometry CFD is
-  the roll average, an axisymmetric $T_w(x)$;
-- if the spin period is short against the wall's thermal response time, every point of a
-  station sees the roll-averaged flux, and the heat equations depend on $x$ only. The probes'
-  azimuth then matters only through a ripple at the spin frequency. Both time scales are to be
-  compared along the trajectory;
-- failure case: roll resonance with lock-in (the spin rate meets the pitch frequency as the
-  dynamic pressure rises) keeps one meridian windward. The incidence grows and the roll
-  average no longer holds. The 6-DOF draws with mass asymmetries will show how often it
+- decided: the rotation has no direct effect on the aerodynamics. The spin parameter
+  $pD/2V$ is small, Magnus terms are neglected and the CFD wall does not rotate;
+- the roll average of the heat flux is not assumed. It holds only if the spin period is short
+  against the wall's thermal response time, to be compared along the trajectory. Otherwise
+  the heat equations stay on body-fixed points in $(s, \theta)$, with the flux looked up at
+  $\theta - \phi(t)$, and the wall temperature is not axisymmetric;
+- an asymmetric wall temperature acting on the flare separation (side force, yaw moment) is
+  not computed: the CFD is on half the geometry with a uniform wall temperature;
+- little gyroscopic stiffness: the incidence converges almost as for a body without spin, and
+  the spin rate meets the pitch frequency early, at high altitude. Roll resonance with lock-in
+  keeps one meridian windward; the 6-DOF draws with mass asymmetries will show how often it
   happens;
-- the CFD wall does not rotate (a rotating wall breaks the symmetry of the half geometry):
-  Magnus terms are neglected, or added from another source with an uncertainty factor;
 - the spin history needs a roll damping $C_{l_p}$ and the roll torque of the asymmetries,
   neither given by the steady CFD.
 
@@ -242,8 +242,6 @@ proposals under discussion:
   good in the rarefied regime and poor in the laminar continuum;
 - damping: the lag of a separated flow changes $C_{m_q}$, down to an undamped flare. The
   Newtonian estimate gets a wider uncertainty factor, or a few unsteady runs;
-- spin: a rotating wall acts on the separation, which is where Magnus terms come from.
-  Neglecting them is less safe than on a body without flare;
 - half geometry forces a flow symmetric about the wind plane: asymmetric leeward vortices at
   high incidence are excluded.
 
@@ -279,7 +277,7 @@ Drawn parameters, by kind:
   trajectories are dispersed.
 - Newtonian results as the kriging trend (co-kriging) or only for the first trajectory.
 - Entry attitude: size of its dispersion (a few degrees about a nominal, or any attitude).
-- Spin: ratio of the spin period to the wall's thermal response time; source of $C_{l_p}$
-  and of the Magnus terms; treatment of roll resonance.
+- Spin: ratio of the spin period to the wall's thermal response time; source of $C_{l_p}$;
+  treatment of roll resonance.
 - Output of interest (impact dispersion, wall temperature at the probes, thermal sizing).
 - Mapping of each step onto numbat and kord, once they are attached to a session.
