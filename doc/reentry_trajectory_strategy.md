@@ -8,7 +8,7 @@ onto numbat and kord is still to be done (see [Open points](#open-points)).
 Compute the 6-DOF reentry trajectory of a hypersonic body, with its wall temperature history,
 and disperse it by draws.
 
-- Body: axisymmetric, spinning, no control surfaces, no ablation. Some probes are at given azimuths,
+- Body: axisymmetric with a cylinder-flare junction, spinning, no control surfaces, no ablation. Some probes are at given azimuths,
   so the roll angle of the wind matters for what they see.
 - Entry conditions are given outside the atmosphere.
 - Tools: numbat (Newtonian solver in progress, 1D heat equations), kord, a CFD solver, a
@@ -176,18 +176,52 @@ The body spins. Consequences, to be checked with numbers:
 The CFD uses adaptive mesh refinement: the wall grid is large and differs from one run to
 the next. No wall field is exchanged on a CFD grid. Proposals under discussion:
 
-- wall temperature given to the CFD: a uniform value, or a profile $T_w(s)$ along the
-  curvilinear abscissa (the roll average is axisymmetric), evaluated by the solver on whatever
-  grid it has. To check: the solver accepts a tabulated profile as a wall condition;
-- wall temperature in the surrogate: one scalar (the uniform value, or the level of a profile
-  of fixed shape), never a field;
+- wall temperature given to the CFD: a uniform value only (the solver takes no profile as a
+  wall condition). The coupled step therefore uses one representative temperature per run;
+- wall temperature in the surrogate: one scalar, the uniform value;
 - CFD wall results: interpolated after each run onto a fixed support in $(s, \theta')$, the
   same for every run, then roll-averaged to a profile in $s$ when the spin allows it. The field
   surrogate is built on this support;
-- sensitivity to the wall temperature: the second temperature is run on the frozen adapted
-  grid of the first, so that the difference is not grid noise;
+- sensitivity to the wall temperature: the solver cannot restart on a frozen adapted grid, so
+  the two temperatures are run on two grids. The grid noise is measured first (the same point
+  adapted twice, or three temperatures to see a trend), and the sensitivity is only read above
+  it;
 - adaptation makes the coefficients slightly noisy from one run to the next: kriging with a
   nugget, not an exact interpolation.
+
+## Flare separation
+
+The cylinder-flare junction gives a three-dimensional separation at incidence. Consequences,
+proposals under discussion:
+
+- the separation's extent sets the flare's efficiency, so the centre of pressure and the
+  static margin, not only friction and heat flux. Laminar and turbulent separations differ
+  widely: the regime changes the forces;
+- blending the laminar and turbulent databases by $x_{tr}$ does not hold around the junction.
+  Transition upstream of the separation gives the turbulent result, transition downstream of
+  the reattachment the laminar one; in between (transition in the shear layer) the flow is
+  neither, and the reattachment heat flux can exceed both. This band gets an uncertainty
+  factor on the centre of pressure and on the reattachment flux, not a blend;
+- the separation depends on the wall temperature (a colder wall shortens a laminar
+  separation), and through it the centre of pressure. The sensitivity measurement is made at a
+  laminar point with separation, in addition to the two already listed. The neglect of the
+  upstream wall temperature in $C_H$ is weakest here;
+- the uniform wall temperature of a run is chosen from the wall upstream of and at the
+  junction, since it is the separation that feels it;
+- the coefficients are less smooth in $\alpha_T$ (onset of the separation, change of its
+  topology): denser sampling there, which the infill should find by itself, and a nugget for
+  runs that do not settle to a steady state;
+- the reattachment peak moves with the flight state: a modal reduction of the heat flux on a
+  fixed support smears a moving peak. Kriging by station, or a support that follows the peak,
+  is to be compared;
+- the Newtonian solver sees no separation and overestimates the flare: as a kriging trend it is
+  good in the rarefied regime and poor in the laminar continuum;
+- damping: the lag of a separated flow changes $C_{m_q}$, down to an undamped flare. The
+  Newtonian estimate gets a wider uncertainty factor, or a few unsteady runs;
+- spin: a rotating wall acts on the separation, which is where Magnus terms come from.
+  Neglecting them is less safe than on a body without flare;
+- half geometry forces a flow symmetric about the wind plane: asymmetric leeward vortices at
+  high incidence are excluded.
 
 ## Dispersion
 
@@ -212,6 +246,8 @@ Drawn parameters, by kind:
   it.
 - Wall temperature in the surrogate: input with a sensitivity, nominal history, or fixed
   (after the sensitivity is measured).
+- Flare separation: treatment of the transitional band, reduction of a heat flux with a
+  moving reattachment peak, source of the damping.
 - Step 4: number of stations and of $\alpha_T$ values per station; convergence criterion of
   the coupling.
 - TAME: convergence criterion of the nominal trajectory, and infill criterion once the
