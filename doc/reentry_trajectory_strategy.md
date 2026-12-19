@@ -200,8 +200,12 @@ proposals under discussion:
 - blending the laminar and turbulent databases by $x_{tr}$ does not hold around the junction.
   Transition upstream of the separation gives the turbulent result, transition downstream of
   the reattachment the laminar one; in between (transition in the shear layer) the flow is
-  neither, and the reattachment heat flux can exceed both. This band gets an uncertainty
-  factor on the centre of pressure and on the reattachment flux, not a blend;
+  neither, and the reattachment heat flux can exceed both. Decided: a switch at the fixed
+  $Z_{tr}$ for now; later, an uncertainty factor on the centre of pressure and on the
+  reattachment flux over this band, not a blend;
+- the switch makes the coefficients jump at $Z_{tr}$. The flight mechanics integrator stops
+  on that altitude as an event, and the incidence oscillation the jump excites is partly an
+  artefact of the instant switch: to keep in mind when reading the first trajectories;
 - the separation depends on the wall temperature (a colder wall shortens a laminar
   separation), and through it the centre of pressure. The sensitivity measurement is made at a
   laminar point with separation, in addition to the two already listed. The neglect of the
@@ -246,7 +250,8 @@ Drawn parameters, by kind:
   it.
 - Wall temperature in the surrogate: input with a sensitivity, nominal history, or fixed
   (after the sensitivity is measured).
-- Flare separation: treatment of the transitional band, reduction of a heat flux with a
+- Flare separation: width of the transitional band and its uncertainty factors (later),
+  reduction of a heat flux with a
   moving reattachment peak, source of the damping.
 - Step 4: number of stations and of $\alpha_T$ values per station; convergence criterion of
   the coupling.
