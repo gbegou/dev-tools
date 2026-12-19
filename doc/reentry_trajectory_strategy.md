@@ -118,7 +118,7 @@ without conversion.
 
 ## Entry attitude and first design
 
-The entry attitude is dispersed. Outside the atmosphere no torque acts and the axis keeps its
+The entry attitude is dispersed by a few degrees about a nominal. Outside the atmosphere no torque acts and the axis keeps its
 direction in inertial space, so the incidence at aerodynamic onset is the angle between that axis and the
 air-relative velocity: it is set by the attitude draw, then converges as the dynamic pressure
 builds. Proposals under discussion:
@@ -131,6 +131,10 @@ builds. Proposals under discussion:
   still wide at the first continuum altitudes: step 0 tells;
 - infill uses a set of drawn trajectories, not the nominal one alone, since the attitude draw
   moves the incidence history more than anything else at high altitude;
+- the incidence at onset is the nominal one (the angle between the nominal axis and the
+  velocity when the atmosphere is reached, given by step 0) plus a few degrees. The Newtonian
+  solver and the CFD do not have to cover $[0, \pi]$; if the nominal incidence at onset is
+  small, the half geometry's exclusion of asymmetric leeward vortices costs nothing;
 - $Z_{aero}$ is set on the moments, not on the drag: the incidence starts to converge at a
   dynamic pressure far below the one that bends the trajectory.
 
@@ -276,7 +280,7 @@ Drawn parameters, by kind:
 - TAME: convergence criterion of the nominal trajectory, and infill criterion once the
   trajectories are dispersed.
 - Newtonian results as the kriging trend (co-kriging) or only for the first trajectory.
-- Entry attitude: size of its dispersion (a few degrees about a nominal, or any attitude).
+- Nominal incidence at aerodynamic onset (from step 0).
 - Spin: ratio of the spin period to the wall's thermal response time; source of $C_{l_p}$;
   treatment of roll resonance.
 - Output of interest (impact dispersion, wall temperature at the probes, thermal sizing).
