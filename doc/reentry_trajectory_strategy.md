@@ -136,9 +136,21 @@ Points to check when this is coded:
 
 ### Damping
 
-Steady CFD gives no damping derivatives. First estimate from the Newtonian solver, with a
-wide uncertainty factor. For an axisymmetric body $C_{m_q} = C_{n_r}$, applied in body axes
-without conversion.
+Steady CFD gives no damping derivatives. For an axisymmetric body $C_{m_q} = C_{n_r}$, applied
+in body axes without conversion. Proposals under discussion:
+
+- sensitivity first: step 0 trajectories with the Newtonian $C_{m_q}$ multiplied by 0, 1 and
+  3, and $C_{l_p}$ by 0 and 1. If the outputs of interest do not move, the Newtonian values
+  with an uncertainty factor are enough and nothing below is paid for;
+- $C_{m_q} + C_{m_{\dot\alpha}}$: the Newtonian solver gives the dependence on (Mach,
+  $\alpha_T$, $Z$), without the lag of the flare separation. A few forced pitch oscillations
+  in CFD calibrate a factor on it: the motion stays in the wind plane, so the half geometry
+  holds. Points on the nominal trajectory, laminar and turbulent, from peak dynamic pressure
+  down, where a loss of damping shows;
+- $C_{l_p}$: for an axisymmetric body it is wall friction alone. Estimate from the steady
+  CFD friction, the azimuthal shear being the axial one times $p\,r/u_e$; unchecked. With a
+  slow spin it is expected to be small against the roll torque of the mass asymmetries
+  (normal force and lateral centre-of-gravity offset), which the 6-DOF already carries.
 
 ## Workflow
 
@@ -231,10 +243,9 @@ The body spins slowly. Consequences:
 
 - decided: the rotation has no direct effect on the aerodynamics. The spin parameter
   $pD/2V$ is small, Magnus terms are neglected and the CFD wall does not rotate;
-- the roll average of the heat flux is not assumed. It holds only if the spin period is short
-  against the wall's thermal response time, to be compared along the trajectory. Otherwise
-  the heat equations stay on body-fixed points in $(s, \theta)$, with the flux looked up at
-  $\theta - \phi(t)$, and the wall temperature is not axisymmetric;
+- decided: the spin period is taken short against the wall's thermal response time. The
+  wall sees the roll-averaged flux, the heat equations depend on $s$ only and the wall
+  temperature is axisymmetric. Checked at the end (see [Final checks](#final-checks));
 - an asymmetric wall temperature acting on the flare separation (side force, yaw moment) is
   not computed: the CFD is on half the geometry with a uniform wall temperature;
 - little gyroscopic stiffness: the incidence converges almost as for a body without spin, and
@@ -298,6 +309,25 @@ proposals under discussion:
 - half geometry forces a flow symmetric about the wind plane: asymmetric leeward vortices at
   high incidence are excluded.
 
+## Final checks
+
+Run on the converged nominal trajectory and on the draws, once everything else is in place.
+
+- Spin and aerodynamics: $pD/2V$ along the trajectory stays small.
+- Spin and wall: the temperature ripple a point sees at the spin frequency,
+
+  $$\Delta T = \frac{\Delta q}{\sqrt{k \rho c}\, \sqrt{\omega}}$$
+
+  for a wall thicker than the penetration depth $\sqrt{2a/\omega}$, and
+  $\Delta T = \Delta q / (\rho c\, \delta\, \omega)$ for a skin of thickness $\delta$ thinner
+  than it. $\Delta q$ is half the windward to leeward flux difference at the station and
+  incidence, $\omega = |\dot\phi|$. The ripple is compared with the mean temperature rise
+  and with the probes' accuracy.
+- Lock-in: share of the draws where $\dot\phi$ stays near zero longer than the wall's
+  response time. For these the roll average fails and the heat equations are integrated on
+  body-fixed points in $(s, \theta)$.
+- $Z_{aero}$: attitude and wall temperature there, against step 0.
+
 ## Dispersion
 
 Drawn parameters, by kind:
@@ -329,7 +359,7 @@ Drawn parameters, by kind:
   trajectories are dispersed.
 - Newtonian results as the kriging trend (co-kriging) or only for the first trajectory.
 - Nominal incidence at aerodynamic onset (from step 0).
-- Spin: ratio of the spin period to the wall's thermal response time; source of $C_{l_p}$;
-  treatment of roll resonance.
+- Damping: result of the sensitivity runs, then number of forced oscillation points.
+- Tolerances of the final checks.
 - Output of interest (impact dispersion, wall temperature at the probes, thermal sizing).
 - Mapping of each step onto numbat and kord, once they are attached to a session.
