@@ -8,7 +8,7 @@ onto numbat and kord is still to be done (see [Open points](#open-points)).
 Compute the 6-DOF reentry trajectory of a hypersonic body, with its wall temperature history,
 and disperse it by draws.
 
-- Body: axisymmetric, no control surfaces, no ablation. Some probes are at given azimuths,
+- Body: axisymmetric, spinning, no control surfaces, no ablation. Some probes are at given azimuths,
   so the roll angle of the wind matters for what they see.
 - Entry conditions are given outside the atmosphere.
 - Tools: numbat (Newtonian solver in progress, 1D heat equations), kord, a CFD solver, a
@@ -134,7 +134,7 @@ trajectory. Two ways to keep the kriging independent of the trajectory:
 For the heat flux, $q_w = C_H\,(h_{aw} - h_w)$ carries the local wall temperature explicitly;
 the effect of the upstream wall temperature on the boundary layer is neglected.
 
-To measure first: the sensitivity of $C_A$ and of the centre of pressure to the wall
+Decided: measure first the sensitivity of $C_A$ and of the centre of pressure to the wall
 temperature, at a high-altitude point (viscous interaction) and near peak heating. If it is
 below the CFD uncertainty factors, the fixed temperature stays.
 
@@ -152,9 +152,24 @@ instantaneous points would sample the oscillation at random. Instead:
 - the heat equations are integrated in time with the true $\alpha_T(t)$ and $\phi(t)$,
   interpolating in this tube.
 
-The wall temperature sent back to the half-geometry CFD must be symmetric about the wind
-plane: the roll average if $\phi$ sweeps all azimuths, the field itself if $\phi$ stays
-fixed.
+## Spin
+
+The body spins. Consequences, to be checked with numbers:
+
+- $\phi$ sweeps all azimuths, so the wall temperature sent back to the half-geometry CFD is
+  the roll average, an axisymmetric $T_w(x)$;
+- if the spin period is short against the wall's thermal response time, every point of a
+  station sees the roll-averaged flux, and the heat equations depend on $x$ only. The probes'
+  azimuth then matters only through a ripple at the spin frequency. Both time scales are to be
+  compared along the trajectory;
+- failure case: roll resonance with lock-in (the spin rate meets the pitch frequency as the
+  dynamic pressure rises) keeps one meridian windward. The incidence grows and the roll
+  average no longer holds. The 6-DOF draws with mass asymmetries will show how often it
+  happens;
+- the CFD wall does not rotate (a rotating wall breaks the symmetry of the half geometry):
+  Magnus terms are neglected, or added from another source with an uncertainty factor;
+- the spin history needs a roll damping $C_{l_p}$ and the roll torque of the asymmetries,
+  neither given by the steady CFD.
 
 ## Dispersion
 
@@ -184,6 +199,8 @@ Drawn parameters, by kind:
 - TAME: convergence criterion of the nominal trajectory, and infill criterion once the
   trajectories are dispersed.
 - Newtonian results as the kriging trend (co-kriging) or only for the first trajectory.
-- Spin of the body; entry attitude fixed or dispersed.
+- Entry attitude fixed or dispersed.
+- Spin: ratio of the spin period to the wall's thermal response time; source of $C_{l_p}$
+  and of the Magnus terms; treatment of roll resonance.
 - Output of interest (impact dispersion, wall temperature at the probes, thermal sizing).
 - Mapping of each step onto numbat and kord, once they are attached to a session.
