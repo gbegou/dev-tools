@@ -93,6 +93,8 @@ without conversion.
 
 ## Workflow
 
+0. Proposed: Newtonian trajectories with dispersed entry attitudes, for the incidence
+   envelope (see [Entry attitude and first design](#entry-attitude-and-first-design)).
 1. Initial design of experiments in (Mach, $\alpha_T$, $Z$), with the regime set by $Z_{tr}$
    and a fixed wall temperature.
 2. Kriging of the coefficients, then a first nominal trajectory.
@@ -113,6 +115,24 @@ without conversion.
   $$q_w = C_H\,(h_{aw} - h_w)$$
 
   so that the heat equations are integrated along any drawn trajectory without new CFD.
+
+## Entry attitude and first design
+
+The entry attitude is dispersed. Outside the atmosphere the spin holds the axis in inertial
+space, so the incidence at aerodynamic onset is the angle between that axis and the
+air-relative velocity: it is set by the attitude draw, then converges as the dynamic pressure
+builds. Proposals under discussion:
+
+- step 0, before any CFD: trajectories with the Newtonian aerodynamics alone and dispersed
+  entry attitudes give the incidence envelope $\alpha_{T,max}(Z)$. The first design fills this
+  funnel, wide at high altitude and narrow below, not a box in (Mach, $\alpha_T$, $Z$);
+- the wide part of the funnel is at low dynamic pressure, where the Newtonian solver (with a
+  bridging function) is the model. CFD at high incidence is needed only if the envelope is
+  still wide at the first continuum altitudes: step 0 tells;
+- infill uses a set of drawn trajectories, not the nominal one alone, since the attitude draw
+  moves the incidence history more than anything else at high altitude;
+- $Z_{aero}$ is set on the moments, not on the drag: the incidence starts to converge at a
+  dynamic pressure far below the one that bends the trajectory.
 
 ## Wall temperature and quasi-steady flow
 
@@ -258,7 +278,7 @@ Drawn parameters, by kind:
 - TAME: convergence criterion of the nominal trajectory, and infill criterion once the
   trajectories are dispersed.
 - Newtonian results as the kriging trend (co-kriging) or only for the first trajectory.
-- Entry attitude fixed or dispersed.
+- Entry attitude: size of its dispersion (a few degrees about a nominal, or any attitude).
 - Spin: ratio of the spin period to the wall's thermal response time; source of $C_{l_p}$
   and of the Magnus terms; treatment of roll resonance.
 - Output of interest (impact dispersion, wall temperature at the probes, thermal sizing).
