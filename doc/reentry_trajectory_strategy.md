@@ -149,6 +149,16 @@ in body axes without conversion. Proposals under discussion:
   runs and from published data on cone-cylinder-flare bodies, to be found. Kept for later: a
   forced oscillation stays in the wind plane, so the half geometry would hold; points from
   peak dynamic pressure down, where a loss of damping shows;
+- Newtonian $C_{m_q}$: a wall point at $\mathbf r$ from the centre of gravity sees the air at
+  $\mathbf V - \boldsymbol\omega \times \mathbf r$, and $C_p = K\,(\mathbf V_{rel} \cdot \mathbf n)^2 / V^2$
+  on the faces the air reaches. To first order in the pitch rate, with $\hat{\mathbf u}$ the
+  direction of the air's velocity and $\mathbf n$ the outward normal,
+
+  $$C_{m_q} = \frac{4K}{S L^2} \int_{windward} (\hat{\mathbf u} \cdot \mathbf n)\, \left[(\mathbf r \times \mathbf n)_y\right]^2 dS$$
+
+  always negative, since $\hat{\mathbf u} \cdot \mathbf n < 0$ there. Derived here, to be
+  checked against a closed form (sharp cone) and against a finite difference of the solver
+  run with a pitch rate;
 - $C_{l_p}$: for an axisymmetric body it is wall friction alone. Estimate from the steady
   CFD friction, the azimuthal shear being the axial one times $p\,r/u_e$; unchecked. With a
   slow spin it is expected to be small against the roll torque of the mass asymmetries
