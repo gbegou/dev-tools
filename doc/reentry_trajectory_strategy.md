@@ -143,10 +143,12 @@ in body axes without conversion. Proposals under discussion:
   3, and $C_{l_p}$ by 0 and 1. If the outputs of interest do not move, the Newtonian values
   with an uncertainty factor are enough and nothing below is paid for;
 - $C_{m_q} + C_{m_{\dot\alpha}}$: the Newtonian solver gives the dependence on (Mach,
-  $\alpha_T$, $Z$), without the lag of the flare separation. A few forced pitch oscillations
-  in CFD calibrate a factor on it: the motion stays in the wind plane, so the half geometry
-  holds. Points on the nominal trajectory, laminar and turbulent, from peak dynamic pressure
-  down, where a loss of damping shows;
+  $\alpha_T$, $Z$), without the lag of the flare separation. Decided: no forced pitch
+  oscillation in CFD for now (budget). The Newtonian value carries a drawn uncertainty
+  factor, wide enough to reach an undamped flare; its bounds are set from the sensitivity
+  runs and from published data on cone-cylinder-flare bodies, to be found. Kept for later: a
+  forced oscillation stays in the wind plane, so the half geometry would hold; points from
+  peak dynamic pressure down, where a loss of damping shows;
 - $C_{l_p}$: for an axisymmetric body it is wall friction alone. Estimate from the steady
   CFD friction, the azimuthal shear being the axial one times $p\,r/u_e$; unchecked. With a
   slow spin it is expected to be small against the roll torque of the mass asymmetries
@@ -359,7 +361,7 @@ Drawn parameters, by kind:
   trajectories are dispersed.
 - Newtonian results as the kriging trend (co-kriging) or only for the first trajectory.
 - Nominal incidence at aerodynamic onset (from step 0).
-- Damping: result of the sensitivity runs, then number of forced oscillation points.
+- Damping: result of the sensitivity runs; bounds of the uncertainty factor on $C_{m_q}$.
 - Tolerances of the final checks.
 - Output of interest (impact dispersion, wall temperature at the probes, thermal sizing).
 - Mapping of each step onto numbat and kord, once they are attached to a session.
