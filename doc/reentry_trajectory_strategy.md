@@ -171,6 +171,24 @@ The body spins. Consequences, to be checked with numbers:
 - the spin history needs a roll damping $C_{l_p}$ and the roll torque of the asymmetries,
   neither given by the steady CFD.
 
+## Adaptive grids
+
+The CFD uses adaptive mesh refinement: the wall grid is large and differs from one run to
+the next. No wall field is exchanged on a CFD grid. Proposals under discussion:
+
+- wall temperature given to the CFD: a uniform value, or a profile $T_w(s)$ along the
+  curvilinear abscissa (the roll average is axisymmetric), evaluated by the solver on whatever
+  grid it has. To check: the solver accepts a tabulated profile as a wall condition;
+- wall temperature in the surrogate: one scalar (the uniform value, or the level of a profile
+  of fixed shape), never a field;
+- CFD wall results: interpolated after each run onto a fixed support in $(s, \theta')$, the
+  same for every run, then roll-averaged to a profile in $s$ when the spin allows it. The field
+  surrogate is built on this support;
+- sensitivity to the wall temperature: the second temperature is run on the frozen adapted
+  grid of the first, so that the difference is not grid noise;
+- adaptation makes the coefficients slightly noisy from one run to the next: kriging with a
+  nugget, not an exact interpolation.
+
 ## Dispersion
 
 Drawn parameters, by kind:
