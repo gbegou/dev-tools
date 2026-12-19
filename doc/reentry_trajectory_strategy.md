@@ -36,12 +36,15 @@ now so that this costs nothing later:
 
 ## Regime criteria
 
-Proposals under discussion, not decided. The threshold values quoted are orders of magnitude,
+Decided: one upper limit $Z_{aero}$; $Z_{tr}$ is set outside these notes. The criteria below
+are kept as checks. The threshold values quoted are orders of magnitude,
 unchecked against a source.
 
 ### Upper limit
 
-$Z_{aero}$ covers three different thresholds, which need not be the same altitude:
+One altitude $Z_{aero}$: above it no aerodynamics and a fixed wall temperature, below it the
+laminar CFD. Three thresholds are behind it, and one altitude has to satisfy them together:
+low enough for the continuum, high enough that what is neglected above is small:
 
 - moments: where the attitude starts to feel the air. The density grows exponentially (scale
   height $H$), so what was accumulated above an altitude is about what the last scale height
@@ -60,13 +63,14 @@ $Z_{aero}$ covers three different thresholds, which need not be the same altitud
   $\tfrac12 \rho V^3$ bounds the heat flux; over one scale height it raises the wall
   temperature by less than a tolerance.
 
-Since the Newtonian aerodynamics cost nothing, they can start at the entry point: the moment
-criterion is then only a check, made on step 0, and the limits that matter are the continuum
-and the heating ones.
+Check on step 0, where the Newtonian aerodynamics start at the entry point: the attitude and
+the wall temperature at $Z_{aero}$ against their values without aerodynamics. If they differ
+by more than the tolerance, the moment or heating altitude is above the continuum one, and a
+single limit loses something.
 
 ### Transition
 
-For the fixed $Z_{tr}$ of the first step:
+$Z_{tr}$ is managed outside these notes. Remarks kept for the record:
 
 - criterion: $Re_\theta / M_e$ at the end of the cylinder, from the laminar boundary layer on
   the nominal trajectory (a few hundred). With the flare, what matters first for the forces is
@@ -309,8 +313,7 @@ Drawn parameters, by kind:
 
 ## Open points
 
-- Regime criteria: one upper limit or three (moments, continuum, heating); tolerances;
-  constant of the transition criterion and its two bounds.
+- $Z_{aero}$: its value, and the step 0 check of the attitude and wall temperature there.
 - Rarefied regime between no aerodynamics and continuum laminar: Newtonian with a bridging
   function, or neglected.
 - Value of the fixed wall temperature in the first design, and sensitivity of the forces to
