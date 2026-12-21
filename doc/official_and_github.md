@@ -60,6 +60,17 @@ Put `tools/` on your `PATH`: `git-pin-submodule` is then also `git pin-submodule
    Only removals are prevented: a kept file that the tip has is updated. Then bring the file
    to the GitHub copy, so that the next sync no longer needs the option.
 
+   To leave files as they are on the official side, updated there and older on GitHub (stubs
+   regenerated on the cluster, say), freeze them: `--freeze` takes the same patterns, and a
+   frozen file is neither updated, nor added, nor removed. The dry run lists as `frozen` the
+   files the sync would have changed, and a pattern that froze nothing is reported:
+
+   ```bash
+   sync_project.sh --apply --freeze stubs <name> to-official <sha>
+   ```
+
+   Then bring the files to the GitHub copy as well.
+
 4. Align the submodules. The dry run printed one command per submodule whose URL or commit
    differs, ready to paste:
 
