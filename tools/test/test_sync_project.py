@@ -147,3 +147,17 @@ def test_keep_reports_unused_patterns_and_needs_a_pattern(project: Path) -> None
     )
     assert done.returncode == 2
     assert "--keep needs a pattern" in done.stderr
+
+
+def test_an_export_subst_placeholder_is_copied_as_committed(project: Path) -> None:
+    github = project / "gh" / "demo"
+    placeholder = "$Format:%(describe:tags=true) %H$\n"
+    _ = (github / ".git_archival.txt").write_text(placeholder)
+    _ = (github / ".gitattributes").write_text(".git_archival.txt export-subst\n")
+    git(github, "add", "-A")
+    git(github, "commit", "--quiet", "-m", "archival")
+    git(github, "push", "--quiet", "origin", "main")
+    done = sync(project, "--apply")
+    assert done.returncode == 0, done.stderr
+    # filled in by git archive, the file would carry the commit of the GitHub copy
+    assert (project / "demo" / ".git_archival.txt").read_text() == placeholder

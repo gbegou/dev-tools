@@ -123,6 +123,16 @@ fi
 export_dir=$(mktemp -d)
 trap 'rm -rf "$export_dir"' EXIT
 git -C "$src" archive "$sha" | tar -x -C "$export_dir"
+# git archive fills in the $Format:...$ placeholders of the files marked export-subst in
+# .gitattributes (e.g. .git_archival.txt, the version of an archive): the files are copied as
+# committed, placeholder included, so that the destination's own archives fill them in
+# (git grep exits with 1 when no file matches)
+placeholders=$(git -C "$src" grep -l -F '$Format:' "$sha" -- || true)
+while IFS= read -r match; do
+  [[ -n $match ]] || continue
+  file=${match#"$sha":}
+  git -C "$src" show "$sha:$file" > "$export_dir/$file"
+done <<< "$placeholders"
 rm -rf "$export_dir/.claude"
 
 # ---- copy into the destination (no rsync --delete: untracked files, e.g. builds, are kept)
