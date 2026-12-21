@@ -7,8 +7,8 @@
 #       gh/<name>/            GitHub repository
 #
 # Usage:
-#   sync_project.sh [--apply] [--force] [--keep PATTERN]... <name> to-github   [ref]   # ref default: HEAD of the official repo
-#   sync_project.sh [--apply] [--force] [--keep PATTERN]... <name> to-official <ref>   # e.g. origin/merge/viscosity-protocol
+#   sync_project.sh [--apply] [--force] [--keep PATTERN]... [--freeze PATTERN]... <name> to-github   [ref]   # ref default: HEAD of the official repo
+#   sync_project.sh [--apply] [--force] [--keep PATTERN]... [--freeze PATTERN]... <name> to-official <ref>   # e.g. origin/merge/viscosity-protocol
 #   sync_project.sh -h | --help                                                      # this help
 #
 # Without --apply, nothing is written: the script shows what would change (dry run).
@@ -22,6 +22,12 @@
 #   ('modulefiles' or 'modulefiles/') covers everything under it. Quote it: unquoted, the
 #   shell may expand it into several arguments. Only removals are prevented: a kept file that
 #   the source has is updated as usual. A pattern that kept nothing is reported (a typo?).
+# --freeze PATTERN (or --freeze=PATTERN, repeatable): never touch the destination's files that
+#   match PATTERN: neither updated, nor added, nor removed, e.g. stubs regenerated on the
+#   official side that the GitHub copy has in an older state:
+#       sync_project.sh --apply --freeze stubs <name> to-official <sha>
+#   PATTERN is matched as for --keep. The frozen files that the sync would have changed are
+#   listed; a pattern that froze nothing is reported.
 #
 # What is copied: exactly the files tracked at <ref> (git archive), i.e. no .git, no build
 # directories, no virtual environments, no caches, no untracked files. Files that the
@@ -53,7 +59,8 @@ usage() { sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; }
 
 apply=false
 force=false
-keeps=()   # --keep patterns: destination files never removed
+keeps=()     # --keep patterns: destination files never removed
+freezes=()   # --freeze patterns: destination files never touched
 while [[ $# -gt 0 && $1 == -* ]]; do
   case $1 in
     -h|--help) usage; exit 0 ;;
@@ -63,6 +70,10 @@ while [[ $# -gt 0 && $1 == -* ]]; do
     --keep)
       [[ $# -ge 2 && -n $2 ]] || { echo "--keep needs a pattern, e.g. --keep 'modulefiles/*'" >&2; exit 2; }
       keeps+=("$2"); shift ;;
+    --freeze=*) freezes+=("${1#--freeze=}") ;;
+    --freeze)
+      [[ $# -ge 2 && -n $2 ]] || { echo "--freeze needs a pattern, e.g. --freeze stubs" >&2; exit 2; }
+      freezes+=("$2"); shift ;;
     *) echo "unknown option: $1 (see --help)" >&2; exit 2 ;;
   esac
   shift
@@ -127,6 +138,7 @@ git -C "$src" archive "$sha" | tar -x -C "$export_dir"
 # .gitattributes (e.g. .git_archival.txt, the version of an archive): the files are copied as
 # committed, placeholder included, so that the destination's own archives fill them in
 # (git grep exits with 1 when no file matches)
+# shellcheck disable=SC2016  # $Format: is literal
 placeholders=$(git -C "$src" grep -l -F '$Format:' "$sha" -- || true)
 while IFS= read -r match; do
   [[ -n $match ]] || continue
@@ -134,6 +146,41 @@ while IFS= read -r match; do
   git -C "$src" show "$sha:$file" > "$export_dir/$file"
 done <<< "$placeholders"
 rm -rf "$export_dir/.claude"
+
+# ---- --keep and --freeze: the first pattern of a list that matches a path (a bash pattern,
+# * matching / too; a directory covers its content), in $matched; false when none does
+matched=
+first_match() {  # list-name path
+  local -n patterns=$1
+  local k pattern dir
+  for k in ${patterns[@]+"${patterns[@]}"}; do
+    pattern=${k#/}       # relative to the project root, with or without a leading /
+    dir=${pattern%/}
+    # shellcheck disable=SC2053  # $pattern unquoted on purpose: it is a pattern
+    if [[ $2 == $pattern || $2 == "$dir"/* ]]; then matched=$k; return 0; fi
+  done
+  return 1
+}
+kept() { first_match keeps "$1"; }
+frozen() { first_match freezes "$1"; }
+
+# frozen: taken out of the export, so that the copy leaves them as they are; listed when the
+# sync would have changed them
+frozen_report=
+declare -A used_freezes=()   # the patterns that froze a file (the others are reported)
+if [[ ${#freezes[@]} -gt 0 ]]; then
+  while IFS= read -r -d '' path; do
+    file=${path#"$export_dir"/}
+    frozen "$file" || continue
+    used_freezes[$matched]=1
+    if [[ ! -e $dst/$file && ! -L $dst/$file ]]; then
+      frozen_report+=$'\n'"frozen    $file  (--freeze $matched: not added)"
+    elif ! cmp -s -- "$path" "$dst/$file"; then
+      frozen_report+=$'\n'"frozen    $file  (--freeze $matched: not updated)"
+    fi
+    rm -f -- "$path"
+  done < <(find "$export_dir" \( -type f -o -type l \) -print0)
+fi
 
 # ---- copy into the destination (no rsync --delete: untracked files, e.g. builds, are kept)
 rsync_opts=(-a --checksum --itemize-changes)   # checksum: list real content changes only
@@ -156,34 +203,30 @@ echo "== files"
 #   removed   tracked at the destination and absent from the source (computed below)
 changes=$(rsync "${rsync_opts[@]}" "$export_dir/" "$dst/")   # set -e: stops on an rsync error
 changes=$(awk '$1 ~ /^>[fL]/ { print ($1 ~ /\+\+\+/ ? "added    " : "updated  "), $2 }' <<<"$changes")
+changes+=$frozen_report
 # removed: tracked at the destination (not a submodule, not excluded), absent from the export
 excluded() { local e; for e in "${excludes[@]}"; do [[ /$1 == "$e" || /$1 == "$e"/* ]] && return 0; done; return 1; }
-# kept: the first --keep pattern that matches a path (a bash pattern, * matching / too; a
-# directory covers its content), in $keep_pattern; false when none does
-keep_pattern=
-kept() {
-  local k pattern dir
-  for k in ${keeps[@]+"${keeps[@]}"}; do
-    pattern=${k#/}       # relative to the project root, with or without a leading /
-    dir=${pattern%/}
-    # shellcheck disable=SC2053  # $pattern unquoted on purpose: it is a pattern
-    if [[ $1 == $pattern || $1 == "$dir"/* ]]; then keep_pattern=$k; return 0; fi
-  done
-  return 1
-}
 removed=()
 declare -A used_keeps=()   # the patterns that kept a file (the others are reported)
 while IFS= read -r file; do
   excluded "$file" || [[ -e $export_dir/$file || -L $export_dir/$file ]] && continue
-  if kept "$file"; then
-    changes+=$'\n'"kept      $file  (--keep $keep_pattern)"
-    used_keeps[$keep_pattern]=1
+  if frozen "$file"; then
+    used_freezes[$matched]=1
+    # listed above when the source has it; otherwise it would have been removed
+    [[ $frozen_report == *$'\n'"frozen    $file  "* ]] ||
+      changes+=$'\n'"frozen    $file  (--freeze $matched: not removed)"
+  elif kept "$file"; then
+    changes+=$'\n'"kept      $file  (--keep $matched)"
+    used_keeps[$matched]=1
   else
     removed+=("$file")
   fi
 done < <(git -C "$dst" -c core.quotepath=off ls-files -s | awk '$1 != "160000"' | cut -f2-)
 for k in ${keeps[@]+"${keeps[@]}"}; do
   [[ -n ${used_keeps[$k]+x} ]] || changes+=$'\n'"--keep '$k': no file of the destination to keep (a typo?)"
+done
+for k in ${freezes[@]+"${freezes[@]}"}; do
+  [[ -n ${used_freezes[$k]+x} ]] || changes+=$'\n'"--freeze '$k': no file to freeze (a typo?)"
 done
 for file in ${removed[@]+"${removed[@]}"}; do
   changes+=$'\n'"removed   $file"

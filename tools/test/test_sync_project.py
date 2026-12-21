@@ -161,3 +161,29 @@ def test_an_export_subst_placeholder_is_copied_as_committed(project: Path) -> No
     assert done.returncode == 0, done.stderr
     # filled in by git archive, the file would carry the commit of the GitHub copy
     assert (project / "demo" / ".git_archival.txt").read_text() == placeholder
+
+
+def test_freeze_leaves_the_matching_files_untouched(project: Path) -> None:
+    options = ["--freeze", "src", "--freeze", "modulefiles/*", "--freeze", "docs"]
+    done = sync(project, *options)
+    assert done.returncode == 0, done.stderr
+    assert has_line(done.stdout, r"frozen\s+src/a\.py\s+\(--freeze src: not updated\)")
+    assert has_line(
+        done.stdout,
+        r"frozen\s+modulefiles/dspod/\.common\s+\(--freeze modulefiles/\*: not added\)",
+    )
+    assert has_line(
+        done.stdout,
+        r"frozen\s+modulefiles/dspod/sator/dev\s+\(--freeze modulefiles/\*: not removed\)",
+    )
+    assert "--freeze 'docs': no file to freeze (a typo?)" in done.stdout
+    assert not has_line(done.stdout, r"(updated|added|removed)\s+(src|modulefiles)/.*")
+
+    done = sync(project, "--apply", *options)
+    assert done.returncode == 0, done.stderr
+    official = project / "demo"
+    assert (official / "src/a.py").read_text() == "old\n"
+    assert not (official / "modulefiles/dspod/.common").exists()
+    assert (official / "modulefiles/dspod/sator/dev").exists()
+    # the rest of the sync goes through
+    assert not (official / "notes.txt").exists()
