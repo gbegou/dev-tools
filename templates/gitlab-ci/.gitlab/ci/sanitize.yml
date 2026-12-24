@@ -19,6 +19,8 @@
 job:sanitize:
   stage: test
   extends: .with_hpc_modules
+  # the tests are several times slower than in Release (GitLab's default is one hour)
+  timeout: 6h
 
   needs:
     - job: job:init

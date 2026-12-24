@@ -27,6 +27,8 @@
 job:coverage:
   stage: quality
   extends: .with_hpc_modules
+  # the tests are several times slower than in Release (GitLab's default is one hour)
+  timeout: 6h
 
   needs:
     - job: job:init
@@ -84,13 +86,15 @@ job:coverage:
     - cmake --build "${COVERAGE_DIR}" --parallel "${BUILD_JOBS}"
     - cd "${COVERAGE_DIR}"
     - source source.sh
-    # the reports are written even if a test fails
+    # the reports are written even if a test fails. A test killed by ctest (after 1500 s by default)
+    # would lose its Python measure
     - status=0
     - |
       COVERAGE_PROCESS_START="${CUSTOM_CI_DIR}/pyproject.toml" \
       ctest -R "^pomac_(doctest|pytest)_" \
       --no-tests=error \
       --parallel "${CTEST_JOBS}" \
+      --timeout 10800 \
       --output-on-failure \
       --output-junit "${CI_PROJECT_DIR}/junit-coverage-${CI_JOB_ID}.xml" || status=$?
     - bash "${CUSTOM_CI_DIR}/tools/coverage_report.sh" "${COVERAGE_DIR}" "${CI_PROJECT_DIR}"
