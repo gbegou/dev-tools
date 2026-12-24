@@ -943,7 +943,8 @@ check closer to the real one.
 
 YAML has traps: an unquoted `: ` inside a script line turns it into a mapping, and the job
 fails before running anything. `tools/check_ci.py` (this repository) reads the CI files and
-fails on these, and on `needs`/`extends` that do not resolve:
+fails on these, on `needs`, `extends` and `!reference` that name something missing, and on a file
+that `.gitlab-ci.yml` does not include:
 
 ```bash
 python tools/check_ci.py           # in the project's root

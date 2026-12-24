@@ -140,5 +140,6 @@ every other clone and the CI then fail to fetch. `git pin-submodule <path>` is t
 ## Checking the CI files
 
 `tools/check_ci.py` reads `.gitlab-ci.yml` and the files it includes, and fails on the usual
-YAML traps (an unquoted `: ` in a script line becomes a mapping; `needs`/`extends` that do
-not resolve). Run it before pushing CI changes on either side.
+traps: an unquoted `: ` in a script line becomes a mapping, a job names a job, a stage or a
+`!reference` that does not exist, a new file is missing from `include`. Run it before pushing
+CI changes on either side.
