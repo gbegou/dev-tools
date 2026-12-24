@@ -1,0 +1,109 @@
+# =============================================================================
+# STAGE: QUALITY (coverage of the tests)
+# =============================================================================
+#
+# job:coverage builds pomac in Debug with the coverage counters (pomac_ENABLE_COVERAGE), runs the
+# C++ and Python tests, and reports the lines they execute:
+#   - in the job log, the percentages (C++, Python, both) and the least covered files;
+#   - in the merge request, the covered lines in the margin of the diff (Cobertura reports).
+#
+# When it runs:
+#   - in a scheduled pipeline of dev;
+#   - on a branch with an open merge request, as a button (the merge request must be open when
+#     the pipeline starts).
+#
+# A scheduled pipeline also runs every other job of dev, job:sanitize aside. The cluster's modules
+# and the tools downloaded from PyPI change without a commit, and the schedule finds out when they
+# break the build. (In pomac, the pages job of a release also downloads the documentation of dev from
+# its latest successful pipeline, so job:doc cannot be left out of the scheduled ones.)
+#
+# The figures are for information, and no threshold fails the job. gcovr and coverage.py are
+# installed in a temporary venv, as in job:lint.
+#   exit 3: a tool is missing (gcov, or no network for the venv): allowed failure, orange
+# A failing test is red, once the reports are written.
+#
+# It needs the clone of job:init only, and compiles in its own directory, build-coverage.
+
+job:coverage:
+  stage: quality
+  extends: .with_hpc_modules
+
+  needs:
+    - job: job:init
+      artifacts: true
+
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_BRANCH == "dev"'
+    - if: '$CI_OPEN_MERGE_REQUESTS'
+      when: manual
+      allow_failure: true  # otherwise the pipeline waits for the button
+
+  allow_failure:
+    exit_codes: 3  # optional tool missing
+  variables:
+    PIP_CACHE_DIR: "${CI_PROJECT_DIR}/.cache/pip"
+  cache:
+    key: "${CI_JOB_NAME}-pip"
+    paths:
+      - .cache/pip
+
+  script:
+    - set -e
+    # the project directory is reused by later jobs, and nothing cleans it (GIT_STRATEGY: none)
+    - rm -f "${CI_PROJECT_DIR}"/junit-*.xml "${CI_PROJECT_DIR}"/cobertura-*.xml
+    - |
+      if ! command -v gcov; then
+        echo "gcov not found: coverage skipped"
+        exit 3
+      fi
+    - COVERAGE_VENV="$(mktemp -d)/venv"
+    - |
+      if ! python3 -m venv --system-site-packages "${COVERAGE_VENV}"; then
+        echo "Cannot create venv with $(command -v python3): coverage skipped"
+        exit 3
+      fi
+    - source "${COVERAGE_VENV}/bin/activate"
+    # coverage >= 7.10: its .pth file starts the measure in every Python process.
+    # gcovr >= 8.4: --merge-lines
+    - |
+      if ! python -m pip install --quiet "coverage>=7.10" "gcovr>=8.4"; then
+        echo "Cannot install coverage/gcovr: coverage skipped"
+        exit 3
+      fi
+    # ctest runs the pytest command, which is the module's and starts the module's python, without
+    # coverage: put one in the venv
+    - printf '#!/bin/sh\nexec python -m pytest "$@"\n' > "${COVERAGE_VENV}/bin/pytest"
+    - chmod +x "${COVERAGE_VENV}/bin/pytest"
+    - COVERAGE_DIR="${CUSTOM_CI_DIR}/build-coverage"
+    # after the activation: python3 is the venv's, which runs the tests
+    - !reference [.cmake_options, script]
+    - |
+      cmake -S "${CUSTOM_CI_DIR}" -B "${COVERAGE_DIR}" "${cmake_options[@]}" \
+      -DCMAKE_BUILD_TYPE=Debug \
+      -Dpomac_ENABLE_COVERAGE=ON
+    - cmake --build "${COVERAGE_DIR}" --parallel "${BUILD_JOBS}"
+    - cd "${COVERAGE_DIR}"
+    - source source.sh
+    # the reports are written even if a test fails
+    - status=0
+    - |
+      COVERAGE_PROCESS_START="${CUSTOM_CI_DIR}/pyproject.toml" \
+      ctest -R "^pomac_(doctest|pytest)_" \
+      --no-tests=error \
+      --parallel "${CTEST_JOBS}" \
+      --output-on-failure \
+      --output-junit "${CI_PROJECT_DIR}/junit-coverage-${CI_JOB_ID}.xml" || status=$?
+    - bash "${CUSTOM_CI_DIR}/tools/coverage_report.sh" "${COVERAGE_DIR}" "${CI_PROJECT_DIR}"
+    - exit "${status}"
+
+  # the percentage GitLab shows, from the last line of the report
+  coverage: '/^Total coverage: (\d+\.\d+)%/'
+
+  artifacts:
+    when: always
+    expire_in: 1 week
+    reports:
+      junit: "junit-coverage-${CI_JOB_ID}.xml"
+      coverage_report:
+        coverage_format: cobertura
+        path: "cobertura-*.xml"

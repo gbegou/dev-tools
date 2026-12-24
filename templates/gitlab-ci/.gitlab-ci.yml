@@ -7,6 +7,8 @@
 #   init.yml      manual clone into the shared Jacamar workspace, submodules
 #   build.yml     configure and compile once (all tests enabled)
 #   test.yml      tests of the library (ctest -R subsets): C++, Python
+#   sanitize.yml  the tests with the sanitizers (own build): dev, button on a merge request
+#   coverage.yml  coverage of the tests (own build): schedule of dev, button on a merge request
 #   quality.yml   code quality (optional tools, allowed to fail): stubs, doc build, lint
 #   doc.yml       documentation (separate build directory) and GitLab pages
 
@@ -24,5 +26,7 @@ include:
   - local: .gitlab/ci/init.yml
   - local: .gitlab/ci/build.yml
   - local: .gitlab/ci/test.yml
+  - local: .gitlab/ci/sanitize.yml
   - local: .gitlab/ci/quality.yml
+  - local: .gitlab/ci/coverage.yml
   - local: .gitlab/ci/doc.yml

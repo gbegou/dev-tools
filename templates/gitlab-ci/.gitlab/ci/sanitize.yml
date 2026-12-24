@@ -1,0 +1,61 @@
+# =============================================================================
+# STAGE: TEST (with the sanitizers)
+# =============================================================================
+#
+# job:sanitize builds pomac with AddressSanitizer and UndefinedBehaviorSanitizer
+# (pomac_ENABLE_SANITIZERS, cmake/sanitizers.cmake) and runs the C++ and Python tests. A test
+# fails at the first out-of-bounds access, use after free or undefined operation, which the
+# Release tests can miss. Any failure is a bug, so there is no allowed exit code.
+#
+# When it runs:
+#   - on every push to dev, where a failure is red;
+#   - on a branch with an open merge request, as a button. The merge request must be open when
+#     the pipeline starts: after opening it, push again or start a pipeline by hand;
+#   - never on main nor on a tag, whose commits have been on dev, nor in a scheduled pipeline,
+#     since the push to dev has already run it on the same commit.
+#
+# It needs the clone of job:init only, and compiles in its own directory, build-sanitize.
+
+job:sanitize:
+  stage: test
+  extends: .with_hpc_modules
+
+  needs:
+    - job: job:init
+      artifacts: true
+
+  rules:
+    - if: '$CI_COMMIT_TAG || $CI_COMMIT_BRANCH == "main" || $CI_PIPELINE_SOURCE == "schedule"'
+      when: never
+    # before the merge request rule: dev may have one open to main
+    - if: '$CI_COMMIT_BRANCH == "dev"'
+    - if: '$CI_OPEN_MERGE_REQUESTS'
+      when: manual
+      allow_failure: true  # otherwise the pipeline waits for the button
+
+  script:
+    - set -e
+    - rm -f "${CI_PROJECT_DIR}"/junit-*.xml
+    - SANITIZE_DIR="${CUSTOM_CI_DIR}/build-sanitize"
+    - !reference [.cmake_options, script]
+    # no warnings as errors: the sanitizers make GCC report false ones
+    - |
+      cmake -S "${CUSTOM_CI_DIR}" -B "${SANITIZE_DIR}" "${cmake_options[@]}" \
+      -DCMAKE_BUILD_TYPE=Debug \
+      -Dpomac_ENABLE_SANITIZERS=ON
+    - cmake --build "${SANITIZE_DIR}" --parallel "${BUILD_JOBS}"
+    - cd "${SANITIZE_DIR}"
+    - source source.sh
+    # ctest sets the environment of the sanitizers (cmake/sanitizers.cmake). The checks of the
+    # generated files and the documentation run in the other jobs.
+    - |
+      ctest -R "^pomac_(doctest|pytest)_" \
+      --no-tests=error \
+      --parallel "${CTEST_JOBS}" \
+      --output-on-failure \
+      --output-junit "${CI_PROJECT_DIR}/junit-sanitize-${CI_JOB_ID}.xml"
+
+  artifacts:
+    when: always
+    reports:
+      junit: "junit-sanitize-${CI_JOB_ID}.xml"

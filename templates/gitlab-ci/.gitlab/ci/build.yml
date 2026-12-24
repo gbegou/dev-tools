@@ -2,7 +2,8 @@
 # STAGE: BUILD
 # =============================================================================
 #
-# Configure and compile once, with all the tests enabled.
+# Configure and compile once, with all the tests enabled: BUILD_TYPE (common.yml), Release, the
+# build that is deployed. job:sanitize and job:coverage compile in Debug, in their own directories.
 #
 # Rule: test jobs never re-run cmake. They run in parallel on the same build
 # directory, and reconfiguring it would overwrite CMakeCache.txt and generated
@@ -21,13 +22,11 @@ job:build:
     - set -e
     - cd "${BUILD_DIR}"
     - source source.sh
+    - !reference [.cmake_options, script]
     - |
-      cmake \
-      -DCMAKE_BUILD_TYPE=Debug \
-      -Dpomac_ENABLE_TESTS=ON \
+      cmake "${cmake_options[@]}" \
+      -DCMAKE_BUILD_TYPE="${BUILD_TYPE}" \
       -Dpomac_ENABLE_WARNINGS_AS_ERRORS=ON \
-      -Dpomac_ENABLE_DOCUMENTATION=OFF \
-      -DPython_EXECUTABLE="$(command -v python3)" \
       ..
     # Compile everything once (cmake --build: whatever the generator).
     - cmake --build . --parallel "${BUILD_JOBS}"

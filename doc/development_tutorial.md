@@ -896,6 +896,8 @@ juno), with the cluster modules; the template is in `templates/gitlab-ci/` of th
 .gitlab/ci/init.yml       job:init     clone, submodules, first configure
 .gitlab/ci/build.yml      job:build    configure with all tests, compile once
 .gitlab/ci/test.yml       job:test-*   one job per group of tests (ctest -R)
+.gitlab/ci/sanitize.yml   job:sanitize the tests with the sanitizers, in its own build folder
+.gitlab/ci/coverage.yml   job:coverage which lines the tests run, in its own build folder
 .gitlab/ci/quality.yml    job:stubs, job:lint: optional tools, allowed to fail (orange)
 .gitlab/ci/doc.yml        job:doc      the documentation, in its own build folder; pages
 ```
@@ -909,7 +911,8 @@ The rules behind it, and why:
   next jobs in a `dotenv` artifact (`build.env`).
 - **Every job loads the same modules** (`extends: .with_hpc_modules`): the environment comes
   from the modules, not from a virtual environment, so the CI tests what users run.
-- **Configure and compile once** (`job:build`, `Debug`, all tests, warnings as errors). The test
+- **Configure and compile once** (`job:build`, all tests, warnings as errors), in
+  `Release`, the build that is deployed (`BUILD_TYPE`). The test
   jobs never configure again: they run in parallel in the same build folder, and a new configure
   would rewrite it under their feet.
 - **One test job per group of tests**, selected by name: `ctest -R "^numbat_pytest.*"`
@@ -919,6 +922,10 @@ The rules behind it, and why:
   optional tools (the stubs, ruff and basedpyright) are in `quality`, and exit with code 3 (tool
   missing) or 4 (lint findings): allowed failures, orange. The `test` stage reads green or red
   at a glance.
+- **Two longer runs have their own build folder**, from the clone of `job:init`. `job:sanitize`
+  finds memory errors and undefined behaviour: on every push to dev, where it fails red.
+  `job:coverage` reports the lines the tests run: in a scheduled pipeline of dev. On a branch with
+  an open merge request, both are buttons that the pipeline does not wait for.
 - **The documentation** has its own build folder (enabling it reconfigures), and is deployed to
   GitLab pages from the main development branch.
 
